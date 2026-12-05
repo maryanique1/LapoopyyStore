@@ -23,10 +23,9 @@ export default function ContactPage() {
     <>
       <ScreenHero
         image={hero}
-        bg="bg-[#fbe4f0]"
+        bg="bg-[#fce1ee]"
         label="Contactez Lapoopyy Store"
-        focus="object-[98%_50%]"
-        mobileMaxHeight="max-h-[64vw]"
+        focus="object-[93%_50%]"
         decor={<HeroDecor />}
       >
         <h1 className="font-titre text-[2.4rem] font-bold leading-[1.02] text-marine sm:text-5xl lg:text-[3.6rem]">

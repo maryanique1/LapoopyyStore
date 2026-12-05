@@ -21,10 +21,9 @@ export default function AboutPage() {
     <>
       <ScreenHero
         image={hero}
-        bg="bg-[#fbe4f0]"
+        bg="bg-[#fce1ee]"
         label="À propos de Lapoopyy Store"
-        focus="object-[98%_50%]"
-        mobileMaxHeight="max-h-[64vw]"
+        focus="object-[93%_50%]"
         decor={<span className="absolute -left-10 top-[55%] hidden size-24 rounded-full bg-ciel/50 lg:block" aria-hidden />}
       >
         <Heart className="mb-2 hidden size-9 -rotate-12 text-rose-vif lg:block" strokeWidth={2.25} aria-hidden />
