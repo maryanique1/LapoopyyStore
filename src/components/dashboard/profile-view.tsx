@@ -1,13 +1,17 @@
 import Link from "next/link";
-import { KeyRound, LogOut, Mail, MessageCircle } from "lucide-react";
+import { FileDown, KeyRound, LogOut, Mail, MessageCircle, UserX } from "lucide-react";
 import { signOut } from "@/lib/auth/actions";
 import { isAdminRole, ROLE_LABEL, type CurrentUser } from "@/lib/auth/session";
+import { whatsappLink } from "@/lib/format";
 import { formatPhone } from "@/lib/phone";
 import { ProfileForm } from "./profile-form";
 import { Avatar, Card, PageHeader, Pill } from "./ui";
 
-/** Page « Mon profil », pour un client (espace client) comme pour l'équipe (back-office). */
-export function ProfileView({ user }: { user: CurrentUser }) {
+/**
+ * Page « Mon profil », pour un client (espace client) comme pour l'équipe (back-office).
+ * shopPhone : numéro WhatsApp de la boutique, pour la carte « Mes données » (clients seulement).
+ */
+export function ProfileView({ user, shopPhone }: { user: CurrentUser; shopPhone?: string }) {
   const name = user.fullName || user.email;
   const staff = isAdminRole(user.role);
 
@@ -86,8 +90,51 @@ export function ProfileView({ user }: { user: CurrentUser }) {
               </button>
             </form>
           </Card>
+
+          {!staff && shopPhone && <MyDataCard email={user.email} shopPhone={shopPhone} />}
         </div>
       </div>
     </>
+  );
+}
+
+/**
+ * Copie des données et suppression du compte, sur demande (cahier des charges, 3.5) : chaque bouton ouvre WhatsApp
+ * avec un message déjà écrit, et l'équipe s'en occupe. L'email du compte est dans le message pour le retrouver.
+ */
+function MyDataCard({ email, shopPhone }: { email: string; shopPhone: string }) {
+  const actions = [
+    {
+      label: "Recevoir mes données",
+      icon: <FileDown className="size-5" aria-hidden />,
+      text: `Bonjour Lapoopyy Store ! Je souhaite recevoir une copie des données de mon compte (${email}).`,
+      className: "bg-vert-pale text-vert-fonce hover:bg-vert/25",
+    },
+    {
+      label: "Supprimer mon compte",
+      icon: <UserX className="size-5" aria-hidden />,
+      text: `Bonjour Lapoopyy Store ! Je souhaite supprimer mon compte (${email}) et les données qui vont avec.`,
+      className: "text-rose-fonce hover:bg-rose-pale",
+    },
+  ];
+  return (
+    <Card title="Mes données" subtitle="Sur demande, par WhatsApp : l'équipe s'en occupe.">
+      <ul className="space-y-2">
+        {actions.map((a) => (
+          <li key={a.label}>
+            <a
+              href={whatsappLink(shopPhone, a.text)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`flex items-center gap-3 rounded-2xl px-4 py-3 font-bold transition ${a.className}`}
+            >
+              {a.icon}
+              {a.label}
+              <span className="sr-only"> (ouvre WhatsApp)</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }

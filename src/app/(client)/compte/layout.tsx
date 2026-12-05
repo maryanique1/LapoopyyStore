@@ -4,6 +4,7 @@ import { LayoutDashboard, ShoppingBag, ShoppingCart, Store, UserRound } from "lu
 import { NavLink } from "@/components/dashboard/nav";
 import { DashboardShell, NavSection } from "@/components/dashboard/shell";
 import { UserChip, UserChipSkeleton } from "@/components/dashboard/user-chip";
+import { cartAlertLabel, getCartSummary } from "@/lib/cart-summary";
 
 export const metadata: Metadata = {
   title: { default: "Mon espace", template: "%s · Lapoopyy Store" },
@@ -38,11 +39,39 @@ function ClientNav() {
         <NavLink href="/catalogue" icon={<Store />}>
           Catalogue
         </NavLink>
-        <NavLink href="/panier" exact icon={<ShoppingCart />}>
+        <NavLink
+          href="/panier"
+          exact
+          icon={<ShoppingCart />}
+          badge={
+            <Suspense fallback={null}>
+              <CartBadge />
+            </Suspense>
+          }
+        >
           Mon panier
         </NavLink>
       </NavSection>
     </>
+  );
+}
+
+/** Nombre d'articles du panier, et « ! » jaune quand une autre personne veut l'un d'eux (comme l'icône du site). */
+async function CartBadge() {
+  const { lines, alerts } = await getCartSummary();
+  if (lines === 0) return null;
+  return (
+    <span className="flex items-center gap-1">
+      {alerts > 0 && (
+        <span className="grid size-6 place-items-center rounded-full bg-jaune-vif text-xs font-black text-marine" title={cartAlertLabel(alerts)}>
+          !<span className="sr-only"> : {cartAlertLabel(alerts)}</span>
+        </span>
+      )}
+      <span className="grid h-6 min-w-6 place-items-center rounded-full bg-rose-pale px-1.5 text-xs font-extrabold text-rose-fonce">
+        {lines}
+        <span className="sr-only"> article{lines > 1 ? "s" : ""}</span>
+      </span>
+    </span>
   );
 }
 

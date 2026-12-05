@@ -6,8 +6,8 @@ import { CATEGORY_ITEMS } from "@/components/category-visuals";
 import { StoreWordmark } from "@/components/lapoopyy-wordmark";
 import { hasKnownAccount } from "@/lib/auth/known-account";
 import { getCurrentUser, isAdminRole } from "@/lib/auth/session";
+import { cartAlertLabel, getCartSummary } from "@/lib/cart-summary";
 import { getShopInfo } from "@/lib/shop";
-import { createClient } from "@/lib/supabase/server";
 import { MobileMenu } from "./mobile-menu";
 import { SiteNavLinks, type MenuCategory } from "./site-nav-links";
 
@@ -127,22 +127,29 @@ async function AccountIcon() {
   );
 }
 
-/** Le panier, avec le nombre d'articles du client connecté. Pas de panier pour l'équipe. À placer sous <Suspense>. */
+/**
+ * Le panier, avec le nombre d'articles du client connecté. Pas de panier pour l'équipe. À placer sous <Suspense>.
+ * Pastille jaune « ! » quand une autre personne veut un de ses articles (alerte du cahier des charges, 3.7) :
+ * elle part quand le client clique « J'ai compris » dans son panier.
+ */
 async function CartIcon() {
   const user = await getCurrentUser();
   if (user && isAdminRole(user.role)) return null;
-  let n = 0;
-  if (user) {
-    const supabase = await createClient();
-    const { count } = await supabase.from("cart_items").select("variant_id", { count: "exact", head: true }).eq("user_id", user.id);
-    n = count ?? 0;
-  }
+  const { lines: n, alerts } = user ? await getCartSummary() : { lines: 0, alerts: 0 };
+  const label = [n > 0 ? `Mon panier : ${n} article${n > 1 ? "s" : ""}` : "Mon panier", alerts > 0 && cartAlertLabel(alerts)]
+    .filter(Boolean)
+    .join(", ");
   return (
-    <Link href="/panier" className={iconButton} aria-label={n > 0 ? `Mon panier : ${n} article${n > 1 ? "s" : ""}` : "Mon panier"} title="Mon panier">
+    <Link href="/panier" className={iconButton} aria-label={label} title={alerts > 0 ? label : "Mon panier"}>
       <ShoppingCart className="size-6" aria-hidden />
       {n > 0 && (
         <span className="absolute right-0.5 top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-rose-vif px-1 text-xs font-extrabold text-white ring-2 ring-white">
           {n}
+        </span>
+      )}
+      {alerts > 0 && (
+        <span className="absolute bottom-1 right-0.5 grid size-4 place-items-center rounded-full bg-jaune-vif text-[11px] leading-none font-black text-marine ring-2 ring-white" aria-hidden>
+          !
         </span>
       )}
     </Link>
