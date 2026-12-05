@@ -25,14 +25,14 @@ export function PageHeader({
 }) {
   const surface = {
     plain: "border-b border-ligne pb-5",
-    admin: "rounded-3xl bg-marine bg-linear-to-br from-marine to-[#253868] p-5 text-white sm:p-7",
-    client: "rounded-3xl border border-ciel/20 bg-linear-to-br from-ciel-pale via-[#eff8ff] to-jaune-pale p-5 sm:p-7",
+    admin: "rounded-3xl bg-marine bg-linear-to-br from-marine to-[#253868] p-5 text-white sm:px-6",
+    client: "rounded-3xl border border-ciel/20 bg-linear-to-br from-ciel-pale via-[#eff8ff] to-jaune-pale p-5 sm:px-6",
   };
   return (
     <div className={`mb-5 flex flex-col gap-4 @min-[44rem]:flex-row @min-[44rem]:items-end @min-[44rem]:justify-between sm:mb-6 ${surface[variant]}`}>
       <div className="min-w-0">
-        <h1 className={`font-titre text-3xl leading-tight font-semibold wrap-break-word sm:text-[2.5rem] ${variant === "admin" ? "text-white" : "text-marine"}`}>{title}</h1>
-        {subtitle && <p className={`mt-1.5 max-w-xl text-sm sm:text-base ${variant === "admin" ? "text-white/80" : "text-gris"}`}>{subtitle}</p>}
+        <h1 className={`font-titre text-[1.75rem] leading-tight font-semibold wrap-break-word sm:text-[2rem] ${variant === "admin" ? "text-white" : "text-marine"}`}>{title}</h1>
+        {subtitle && <p className={`mt-1 max-w-xl text-sm sm:text-[15px] ${variant === "admin" ? "text-white/80" : "text-gris"}`}>{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2 @min-[44rem]:justify-end">{actions}</div>}
     </div>

@@ -67,6 +67,15 @@ html {
   scroll-behavior: smooth;
 }
 
+/* Espace client et back-office, sur ordinateur : tout un peu plus petit (base à 87,5 %, soit 14 px au lieu de 16).
+   Textes, marges, cartes et barre latérale suivent, leurs tailles étant en rem. Pas sur téléphone :
+   un champ sous 16 px y ferait zoomer l'iPhone. */
+@media (min-width: 64rem) {
+  html:has([data-dashboard]) {
+    font-size: 87.5%;
+  }
+}
+
 body {
   background: var(--color-creme);
   color: var(--color-encre);
