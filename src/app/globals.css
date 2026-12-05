@@ -1,26 +1,53 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/*
+ * Charte Lapoopyy Store : les quatre couleurs du logo (jaune, bleu ciel, rose, vert pâle).
+ * Les teintes « pale » servent de fonds ; les teintes « fonce » portent le texte coloré
+ * (contraste AA sur blanc). Sur les teintes vives, le texte est toujours en encre.
+ */
+@theme {
+  --color-jaune: #fddf60;
+  --color-jaune-pale: #fff7d6;
+  --color-jaune-fonce: #7a5c00;
+
+  --color-ciel: #3eb8fd;
+  --color-ciel-pale: #e4f5ff;
+  --color-ciel-fonce: #0a5f8f;
+
+  --color-rose: #f273cb;
+  --color-rose-pale: #fde7f4;
+  --color-rose-fonce: #a3156f;
+
+  --color-vert: #9bd189;
+  --color-vert-pale: #ecf7e6;
+  --color-vert-fonce: #3b6b2a;
+
+  --color-encre: #2d2d2d;
+  --color-gris: #6b6b6b;
+  --color-ligne: #ece8e1;
+  --color-creme: #fffcf6;
+
+  --font-titre: var(--font-fraunces), Georgia, serif;
+  --font-sans: var(--font-nunito), system-ui, sans-serif;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  scroll-behavior: smooth;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-creme);
+  color: var(--color-encre);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

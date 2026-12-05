@@ -39,3 +39,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Références de la boutique (lourdes, hors dépôt)
+/Apercu de la boutique/
+!.env.example

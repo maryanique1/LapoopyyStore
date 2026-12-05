@@ -1,0 +1,339 @@
+// Teste les migrations et les règles métier sur une base PostgreSQL locale (PGlite),
+// avec une imitation minimale de l'environnement Supabase (auth, storage, rôles).
+// Lancer : npm run test:db
+import { readdirSync, readFileSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { PGlite } from "@electric-sql/pglite";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const db = new PGlite();
+
+// --- Imitation de Supabase -------------------------------------------------
+await db.exec(`
+  create role anon nologin;
+  create role authenticated nologin;
+  create role service_role nologin bypassrls;
+  create schema auth;
+  create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb default '{}');
+  create function auth.uid() returns uuid language sql stable as
+    $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+  grant usage on schema auth to anon, authenticated;
+  grant execute on function auth.uid() to anon, authenticated;
+  create schema storage;
+  create table storage.buckets (id text primary key, name text, public boolean,
+    file_size_limit bigint, allowed_mime_types text[]);
+  create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text);
+  alter table storage.objects enable row level security;
+  create function storage.foldername(name text) returns text[] language sql immutable as
+    $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
+  grant usage on schema storage to anon, authenticated;
+`);
+
+// --- Migrations ---------------------------------------------------------
+const dir = join(root, "migrations");
+for (const file of readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) {
+  await db.exec(readFileSync(join(dir, file), "utf8"));
+  console.log("migration appliquée :", file);
+}
+await db.exec(readFileSync(join(root, "seed.sql"), "utf8"));
+
+// --- Outils de test ------------------------------------------------------
+let passed = 0;
+const failures = [];
+function check(name, condition, detail = "") {
+  if (condition) passed++;
+  else failures.push(`${name}${detail ? ` (${detail})` : ""}`);
+}
+async function as(userId, fn) {
+  // userId : uuid d'un compte, "anon" pour un visiteur, null pour le superutilisateur
+  if (userId === null) {
+    await db.exec("reset role");
+    await db.query("select set_config('request.jwt.claim.sub', '', false)");
+  } else if (userId === "anon") {
+    await db.exec("set role anon");
+    await db.query("select set_config('request.jwt.claim.sub', '', false)");
+  } else {
+    await db.exec("set role authenticated");
+    await db.query("select set_config('request.jwt.claim.sub', $1, false)", [userId]);
+  }
+  try {
+    return await fn();
+  } finally {
+    await db.exec("reset role");
+  }
+}
+async function expectError(name, code, fn) {
+  try {
+    await fn();
+    failures.push(`${name} : aucune erreur, ${code} attendu`);
+  } catch (e) {
+    check(name, String(e.message).includes(code), `reçu « ${e.message} »`);
+  }
+}
+const one = async (sql, params) => (await db.query(sql, params)).rows[0];
+const all = async (sql, params) => (await db.query(sql, params)).rows;
+
+// --- Comptes ---------------------------------------------------------------
+const ids = {
+  superAdmin: "00000000-0000-0000-0000-00000000000a",
+  admin: "00000000-0000-0000-0000-00000000000b",
+  c1: "00000000-0000-0000-0000-0000000000c1",
+  c2: "00000000-0000-0000-0000-0000000000c2",
+  c3: "00000000-0000-0000-0000-0000000000c3",
+};
+for (const [name, id] of Object.entries(ids)) {
+  await db.query("insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3)", [
+    id,
+    `${name}@test.local`,
+    // un petit malin tente de se déclarer admin dans ses métadonnées : ignoré
+    { full_name: name, whatsapp_phone: "+22900000000", role: "super_admin" },
+  ]);
+}
+check("profils créés à l'inscription", (await one("select count(*)::int n from public.profiles")).n === 5);
+check(
+  "rôle des métadonnées ignoré",
+  (await one("select role from public.profiles where id = $1", [ids.c1])).role === "client",
+);
+await db.query("update public.profiles set role = 'super_admin' where id = $1", [ids.superAdmin]);
+await db.query("update public.profiles set role = 'admin' where id = $1", [ids.admin]);
+
+// --- Catalogue (par l'admin) ------------------------------------------------
+const { v1, v2 } = await as(ids.admin, async () => {
+  const cat = await one("select id from public.categories where slug = 'filles'");
+  const robe = await one(
+    "insert into public.products (category_id, name, slug, price, status) values ($1, 'Robe fleurie', 'robe-fleurie', 8000, 'publiee') returning id",
+    [cat.id],
+  );
+  const v1 = await one(
+    "insert into public.product_variants (product_id, reference, size, stock_qty) values ($1, 'LPS-0001', '4 ans', 1) returning id",
+    [robe.id],
+  );
+  const pantalon = await one(
+    "insert into public.products (category_id, name, slug, price, status) values ($1, 'Pantalon', 'pantalon', 5000, 'publiee') returning id",
+    [cat.id],
+  );
+  const v2 = await one(
+    "insert into public.product_variants (product_id, reference, size, stock_qty) values ($1, 'LPS-0002', '6 ans', 2) returning id",
+    [pantalon.id],
+  );
+  const brouillon = await one(
+    "insert into public.products (name, slug, price) values ('Pièce en préparation', 'brouillon', 3000) returning id",
+  );
+  return { robe: robe.id, v1: v1.id, pantalon: pantalon.id, v2: v2.id, brouillon: brouillon.id };
+});
+check(
+  "stock initial inscrit aux mouvements",
+  (await one("select count(*)::int n from public.stock_movements where type = 'ajout'")).n === 2,
+);
+
+// --- Visiteur ----------------------------------------------------------------
+await as("anon", async () => {
+  const slugs = (await all("select slug from public.products order by slug")).map((r) => r.slug);
+  check("visiteur : voit les pièces publiées", slugs.includes("robe-fleurie"));
+  check("visiteur : ne voit pas les brouillons", !slugs.includes("brouillon"));
+  await expectError("visiteur : aucun accès aux profils", "permission denied", () =>
+    db.query("select * from public.profiles"),
+  );
+  await expectError("visiteur : aucun accès aux commandes", "permission denied", () =>
+    db.query("select * from public.orders"),
+  );
+  await expectError("visiteur : pas de panier", "permission denied", () =>
+    db.query("select public.add_to_cart($1)", [v1]),
+  );
+  const av = await one("select * from public.variant_availability($1)", [[v1]]);
+  check("visiteur : disponibilité lisible", av.available_qty === 1 && av.is_blocked === false);
+});
+
+// --- Clients : panier, alerte -------------------------------------------------
+await as(ids.c1, () => db.query("select public.add_to_cart($1)", [v1]));
+await as(ids.c2, () => db.query("select public.add_to_cart($1)", [v1]));
+check(
+  "alerte : C1 prévenu quand C2 ajoute la même pièce unique",
+  (await one("select count(*)::int n from public.interest_alerts where recipient_id = $1", [ids.c1])).n === 1,
+);
+check(
+  "alerte : jamais pour celui qui vient d'ajouter",
+  (await one("select count(*)::int n from public.interest_alerts where recipient_id = $1", [ids.c2])).n === 0,
+);
+await as(ids.c1, async () => {
+  const cart = await all("select * from public.get_my_cart()");
+  check("panier C1 : alerte affichée", cart[0]?.has_alert === true);
+  await db.query("select public.mark_alerts_seen()");
+});
+
+// C3 passe une commande « Être contacté » sur la robe : rien n'est réservé
+const orderC3 = await as(ids.c3, async () => {
+  const r = await one(
+    "select public.create_order($1, 'etre_contacte', 'retrait', null, 'Client 3', '+22900000003', true) as r",
+    [JSON.stringify([{ variant_id: v1, quantity: 1 }])],
+  );
+  return r.r.order_id;
+});
+check("commande sans paiement : rien n'est verrouillé", (await one("select public.locked_qty($1) n", [v1])).n === 0);
+
+// --- C1 paie : verrou, pièce bloquée pour les autres ---------------------------
+const orderC1 = await as(ids.c1, async () => {
+  const r = await one(
+    "select public.create_order($1, 'maintenant', 'coursier', 'Cotonou, Fidjrossè', 'Client 1', '+22900000001', true) as r",
+    [JSON.stringify([{ variant_id: v1, quantity: 1 }])],
+  );
+  check("payer maintenant : verrou posé", r.r.lock_expires_at !== null);
+  check("commande : retirée du panier", (await all("select * from public.get_my_cart()")).length === 0);
+  return r.r.order_id;
+});
+await as(ids.c2, async () => {
+  const cart = await all("select * from public.get_my_cart()");
+  check("panier C2 : pièce bloquée pendant le paiement de C1", cart[0]?.state === "bloquee", cart[0]?.state);
+  await expectError("C2 ne peut pas rajouter une pièce bloquée", "BLOQUEE", () =>
+    db.query("select public.add_to_cart($1)", [v1]),
+  );
+  await expectError("C2 ne peut pas commander une pièce bloquée", "BLOQUEE", () =>
+    db.query("select public.create_order($1, 'etre_contacte', 'retrait', null, 'C2', '+229', true)", [
+      JSON.stringify([{ variant_id: v1, quantity: 1 }]),
+    ]),
+  );
+  await expectError("C2 ne voit pas les numéros de dépôt de C1", "COMMANDE_INTROUVABLE", () =>
+    db.query("select public.get_payment_details($1)", [orderC1]),
+  );
+  check("C2 ne lit pas les numéros de dépôt", (await all("select * from public.deposit_accounts")).length === 0);
+  check("C2 ne lit pas les verrous", (await all("select * from public.payment_locks")).length === 0);
+});
+await as(ids.c3, () =>
+  expectError("C3 ne peut pas payer : un autre paiement est en cours", "BLOQUEE", () =>
+    db.query("select public.pay_now($1)", [orderC3]),
+  ),
+);
+await db.query("insert into public.deposit_accounts (operator, number, holder_name) values ('MTN MoMo', '+22990000000', 'Lapoopyy Store')");
+await as(ids.c1, async () => {
+  const d = (await one("select public.get_payment_details($1) as d", [orderC1])).d;
+  check("C1 voit les numéros de dépôt pendant son verrou", d.accounts.length === 1 && d.amount === 8000);
+});
+
+// Le verrou expire sans capture : la pièce redevient libre
+await db.query("update public.payment_locks set expires_at = now() - interval '1 minute' where order_id = $1", [orderC1]);
+await as(ids.c2, async () => {
+  const cart = await all("select * from public.get_my_cart()");
+  check("verrou expiré : la pièce se débloque", cart[0]?.state === "disponible", cart[0]?.state);
+});
+check("tâche planifiée : libère le verrou expiré", (await one("select public.release_expired_locks() n")).n === 1);
+
+// C1 envoie sa capture en retard mais la pièce est encore libre : le verrou est repris
+await as(ids.c1, () => db.query("select public.submit_payment_proof($1, $2)", [orderC1, `${ids.c1}/capture.jpg`]));
+check(
+  "capture : statut « paiement à vérifier »",
+  (await one("select status from public.orders where id = $1", [orderC1])).status === "paiement_a_verifier",
+);
+check(
+  "capture : le verrou tient jusqu'à l'admin",
+  (await one("select count(*)::int n from public.payment_locks where order_id = $1 and status = 'active' and expires_at is null", [orderC1])).n === 1,
+);
+await as(ids.c1, () =>
+  expectError("capture : refusée hors de son dossier", "CHEMIN_INVALIDE", () =>
+    db.query("select public.submit_payment_proof($1, $2)", [orderC1, `${ids.c2}/x.jpg`]),
+  ),
+);
+
+// --- Admin : infirme, puis confirme ----------------------------------------------
+await as(ids.c1, () =>
+  expectError("client : ne peut pas valider un paiement", "RESERVE_ADMIN", () =>
+    db.query("select public.validate_payment($1)", [orderC1]),
+  ),
+);
+await as(ids.admin, () => db.query("select public.reject_payment($1, 'Montant incorrect')", [orderC1]));
+await as(ids.c2, async () => {
+  const cart = await all("select * from public.get_my_cart()");
+  check("paiement infirmé : la pièce se débloque dans les paniers", cart[0]?.state === "disponible", cart[0]?.state);
+});
+await as(ids.c1, () => db.query("select public.submit_payment_proof($1, $2)", [orderC1, `${ids.c1}/capture-2.jpg`]));
+await as(ids.admin, () => db.query("select public.validate_payment($1)", [orderC1]));
+check("paiement confirmé : stock à 0", (await one("select stock_qty from public.product_variants where id = $1", [v1])).stock_qty === 0);
+check(
+  "paiement confirmé : la pièce disparaît du panier de C2",
+  (await one("select count(*)::int n from public.cart_items where variant_id = $1", [v1])).n === 0,
+);
+check(
+  "paiement confirmé : la commande de C3 passe en « Plus disponible »",
+  (await one("select status from public.orders where id = $1", [orderC3])).status === "plus_disponible",
+);
+check(
+  "paiement confirmé : mouvement de stock « vente en ligne »",
+  (await one("select count(*)::int n from public.stock_movements where type = 'vente_en_ligne' and order_id = $1", [orderC1])).n === 1,
+);
+await as(ids.c2, () =>
+  expectError("pièce vendue : plus d'ajout au panier", "PLUS_DISPONIBLE", () =>
+    db.query("select public.add_to_cart($1)", [v1]),
+  ),
+);
+
+// --- Statuts -----------------------------------------------------------------
+await as(ids.admin, async () => {
+  await db.query("select public.set_order_status($1, 'prete')", [orderC1]);
+  await db.query("select public.set_order_status($1, 'terminee')", [orderC1]);
+  await expectError("statut : « Payée » impossible à la main", "TRANSITION_INTERDITE", () =>
+    db.query("select public.set_order_status($1, 'payee')", [orderC3]),
+  );
+});
+await expectError("« Payée » impossible sans capture, même en écriture directe", "PAYEE_SANS_CAPTURE", () =>
+  db.query("update public.orders set status = 'payee' where id = $1", [orderC3]),
+);
+
+// --- Pièce en 2 exemplaires et vente en boutique -----------------------------------
+const orderC2 = await as(ids.c2, async () => {
+  const r = await one(
+    "select public.create_order($1, 'maintenant', 'retrait', null, 'Client 2', '+22900000002', true) as r",
+    [JSON.stringify([{ variant_id: v2, quantity: 1 }])],
+  );
+  return r.r.order_id;
+});
+await as(ids.c3, async () => {
+  await db.query("select public.add_to_cart($1)", [v2]);
+  const cart = await all("select * from public.get_my_cart()");
+  check("2 exemplaires dont 1 en paiement : l'autre reste disponible", cart[0]?.state === "disponible", cart[0]?.state);
+});
+await as(ids.admin, async () => {
+  const left = (await one("select public.record_shop_sale($1) n", [v2])).n;
+  check("vente en boutique : stock baisse d'un exemplaire", left === 1);
+  await expectError("vente en boutique refusée si un paiement en ligne est en cours", "PAIEMENT_EN_COURS", () =>
+    db.query("select public.record_shop_sale($1)", [v2]),
+  );
+});
+check(
+  "vente en boutique : le dernier exemplaire libre part, la pièce est bloquée chez C3",
+  (await as(ids.c3, () => all("select * from public.get_my_cart()")))[0]?.state === "bloquee",
+);
+await as(ids.c2, () => db.query("select public.submit_payment_proof($1, $2)", [orderC2, `${ids.c2}/cap.jpg`]));
+await as(ids.admin, () => db.query("select public.validate_payment($1)", [orderC2]));
+check(
+  "dernier exemplaire vendu : retiré du panier de C3",
+  (await one("select count(*)::int n from public.cart_items where user_id = $1", [ids.c3])).n === 0,
+);
+
+// --- Droits ------------------------------------------------------------------------
+await as(ids.c1, async () => {
+  await expectError("client : ne peut pas changer son rôle", "permission denied", () =>
+    db.query("update public.profiles set role = 'admin' where id = $1", [ids.c1]),
+  );
+  await db.query("update public.profiles set full_name = 'Nouveau nom' where id = $1", [ids.c1]);
+  await expectError("client : ne peut pas modifier le stock", "permission denied", () =>
+    db.query("update public.product_variants set stock_qty = 99 where id = $1", [v2]),
+  );
+  const others = await all("select * from public.orders where user_id <> $1", [ids.c1]);
+  check("client : ne voit pas les commandes des autres", others.length === 0);
+  check("client : ne lit pas le journal", (await all("select * from public.admin_logs")).length === 0);
+  await expectError("client : ne peut pas créer de pièce", "row-level security", () =>
+    db.query("insert into public.products (name, slug, price) values ('x', 'x', 1)"),
+  );
+});
+check("client : nom modifié", (await one("select full_name from public.profiles where id = $1", [ids.c1])).full_name === "Nouveau nom");
+await as(ids.admin, async () => {
+  check("admin : ne lit pas le journal (réservé au super admin)", (await all("select * from public.admin_logs")).length === 0);
+});
+await as(ids.superAdmin, async () => {
+  check("super admin : lit le journal", (await all("select * from public.admin_logs")).length > 0);
+});
+
+// --- Bilan ---------------------------------------------------------------------------
+console.log(`\n${passed} vérifications réussies, ${failures.length} échec(s).`);
+for (const f of failures) console.log("  ÉCHEC :", f);
+process.exit(failures.length ? 1 : 0);
