@@ -94,7 +94,7 @@ export function HeroCarousel() {
     <section
       aria-roledescription="carrousel"
       aria-label="À la une"
-      className="relative w-full overflow-hidden bg-marine lg:aspect-[2.8/1] lg:max-h-160 lg:min-h-92"
+      className="relative flex min-h-[calc(100svh-4rem-1px)] w-full flex-col overflow-hidden bg-marine sm:min-h-[calc(100svh-4.5rem-1px)] lg:block lg:h-[calc(100svh-4.5rem-1px)] lg:min-h-120"
       onPointerEnter={(e) => e.pointerType === "mouse" && setHeld(true)}
       onPointerLeave={(e) => e.pointerType === "mouse" && setHeld(false)}
       onFocus={() => setHeld(true)}
@@ -109,21 +109,27 @@ export function HeroCarousel() {
     >
       <h1 className="sr-only">Lapoopyy Store : vêtements, chaussures et accessoires pour enfants de 0 à 12 ans</h1>
 
-      {/* Images : sur grand écran, en fond sur toute la largeur, le texte par-dessus. */}
-      <div className="relative aspect-video overflow-hidden lg:absolute lg:inset-0 lg:aspect-auto">
+      {/* Images : sur grand écran, en fond sur toute la largeur, le texte par-dessus. Sur téléphone, l'image grandit
+          avec l'écran (jusqu'aux trois quarts de la largeur) et le texte prend le reste. */}
+      <div className="relative min-h-[56.25vw] grow-4 basis-[56.25vw] max-h-[75vw] overflow-hidden lg:absolute lg:inset-0 lg:max-h-none lg:min-h-0">
         {SLIDES.map((s, i) => (
           <div key={s.id} className={`absolute inset-0 transition-opacity duration-700 ${i === index ? "opacity-100" : "opacity-0"}`} aria-hidden>
             {s.id === "boutique" ? (
-              <Image
-                src={s.image}
-                alt=""
-                fill
-                loading="eager"
-                fetchPriority="high"
-                data-facade=""
-                sizes="100vw"
-                className="origin-[49%_59%] animate-recul object-cover object-right lg:origin-[68%_59%]"
-              />
+              // La façade (3:1) est posée en bas ; sur un écran plus haut qu'elle, le ciel (couleur du haut de l'image) continue au-dessus.
+              <div className="absolute inset-0 bg-[#0a77fe]">
+                <div className="absolute inset-0 lg:inset-x-0 lg:top-auto lg:bottom-0 lg:h-[min(100%,33.4vw)]">
+                  <Image
+                    src={s.image}
+                    alt=""
+                    fill
+                    loading="eager"
+                    fetchPriority="high"
+                    data-facade=""
+                    sizes="100vw"
+                    className="origin-[49%_59%] animate-recul object-cover object-[92%_50%] lg:origin-[68%_59%] lg:object-right"
+                  />
+                </div>
+              </div>
             ) : (
               <Image src={s.image} alt="" fill sizes="100vw" className={`object-cover ${s.position}`} />
             )}
@@ -134,8 +140,8 @@ export function HeroCarousel() {
       <span className="absolute -left-12 -top-12 size-28 rounded-full bg-jaune-vif lg:hidden xl:-left-16 xl:-top-16 xl:block xl:size-40" aria-hidden />
 
       {/* Textes : les trois occupent la même case (pas de saut de hauteur d'une image à l'autre). */}
-      <div className="relative lg:absolute lg:inset-0">
-        <div className="mx-auto grid h-full max-w-6xl content-center gap-6 px-4 pb-8 pt-6 sm:px-8 lg:gap-7 lg:py-10">
+      <div className="relative flex grow flex-col lg:absolute lg:inset-0">
+        <div className="mx-auto grid w-full max-w-6xl grow content-center gap-6 px-4 pb-8 pt-6 sm:px-8 lg:h-full lg:gap-7 lg:py-10">
           <div className="grid">
             {SLIDES.map((s, i) => (
               <div
