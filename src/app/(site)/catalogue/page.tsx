@@ -2,165 +2,196 @@ import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
 import { Suspense } from "react";
-import { MapPin, MessageCircle, Search, SearchX } from "lucide-react";
+import { MapPin, MessageCircle, SearchX } from "lucide-react";
+import { COLLECTIONS, CollectionHero, type CollectionKey } from "@/components/catalogue/collection-hero";
+import { FiltersPanel } from "@/components/catalogue/filters-panel";
+import { FiltersToggle, SortSelect } from "@/components/catalogue/filters-toggle";
 import { ProductCard } from "@/components/catalogue/product-card";
+import { Reassurance } from "@/components/catalogue/reassurance";
 import { BodyOnHanger, DressOnHanger, Shoes, TeeOnHanger } from "@/components/home/illustrations";
-import { CATEGORIES, findCategory } from "@/lib/catalogue";
+import { AccountBanner } from "@/components/home/sections";
+import { findCategory } from "@/lib/catalogue";
 import { getCatalogue } from "@/lib/catalogue-data";
+import { applyFilters, catalogueHref, counts, PER_PAGE, readFilters, SORTS } from "@/lib/catalogue-filters";
 import { whatsappLink } from "@/lib/format";
 import { getShopInfo } from "@/lib/shop";
 
-export const metadata: Metadata = {
-  title: "Nos produits",
-  description: "Les vêtements, chaussures et accessoires pour enfants de 0 à 12 ans de Lapoopyy Store : articles importés, souvent uniques, à Cotonou.",
-};
-
-export default function CataloguePage({ searchParams }: PageProps<"/catalogue">) {
-  return (
-    <Suspense
-      fallback={
-        <>
-          <CatalogueHero title="Tous nos produits" />
-          <CatalogueSkeleton />
-        </>
-      }
-    >
-      <Catalogue searchParams={searchParams} />
-    </Suspense>
-  );
-}
+type Params = Awaited<PageProps<"/catalogue">["searchParams"]>;
 
 function first(v: string | string[] | undefined) {
   return (Array.isArray(v) ? v[0] : v) ?? "";
 }
 
-function CatalogueHero({ title, ages }: { title: string; ages?: string | null }) {
+export async function generateMetadata({ searchParams }: PageProps<"/catalogue">): Promise<Metadata> {
+  const category = findCategory(first((await searchParams).categorie));
+  return {
+    title: category ? COLLECTIONS[category.slug].title : "Nos produits",
+    description:
+      "Les vêtements, chaussures et accessoires pour enfants de 0 à 12 ans de Lapoopyy Store : articles importés, pièces uniques, à Cotonou.",
+  };
+}
+
+export default function CataloguePage({ searchParams }: PageProps<"/catalogue">) {
   return (
-    <section className="bg-[linear-gradient(180deg,#fff7d6_0%,#fffcf6_100%)] px-4 pb-6 pt-12 sm:px-8 sm:pt-16">
-      <div className="mx-auto max-w-6xl">
-        <p className="font-titre text-sm font-semibold uppercase tracking-[0.22em] text-rose-fonce">Nos produits</p>
-        <h1 className="mt-3 font-titre text-4xl font-bold leading-[1.05] text-marine sm:text-6xl">
-          {title}
-          {ages && <span className="ml-3 align-middle font-titre text-2xl font-semibold text-gris sm:text-3xl">{ages}</span>}
-        </h1>
-        <p className="mt-4 max-w-2xl text-lg text-gris">
-          Des articles importés, souvent en un seul exemplaire. Touchez un article pour le voir sur le mannequin, choisir la
-          taille et l&apos;ajouter au panier.
-        </p>
-      </div>
-    </section>
+    <Suspense fallback={<CatalogueSkeleton />}>
+      <Catalogue searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+/** Les paramètres de l'adresse en champs cachés (pour le formulaire du tri), sauf ceux qu'il remplace. */
+function Hidden({ params, skip }: { params: Params; skip: string[] }) {
+  return Object.entries(params).flatMap(([name, v]) =>
+    skip.includes(name) ? [] : (Array.isArray(v) ? v : v ? [v] : []).map((value, i) => <input key={`${name}-${i}`} type="hidden" name={name} value={value} />),
   );
 }
 
 async function Catalogue({ searchParams }: Pick<PageProps<"/catalogue">, "searchParams">) {
   const params = await searchParams;
   const category = findCategory(first(params.categorie));
+  const key: CollectionKey = category?.slug ?? "tous";
+  const theme = COLLECTIONS[key];
   const q = first(params.q).slice(0, 60);
-  const products = await getCatalogue({ categorie: category?.slug ?? null, q });
-  const filtered = Boolean(category || q);
+  const buckets = theme.ages ?? [];
 
-  const href = (slug: string | null) => {
-    const sp = new URLSearchParams();
-    if (slug) sp.set("categorie", slug);
-    if (q) sp.set("q", q);
-    const s = sp.toString();
-    return s ? `/catalogue?${s}` : "/catalogue";
-  };
-  const chips = [{ slug: null, label: "Tous" }, ...CATEGORIES.map((c) => ({ slug: c.slug, label: c.label }))];
+  const products = await getCatalogue({ categorie: category?.slug ?? null, q });
+  const filters = readFilters(params, buckets);
+  const list = applyFilters(products, filters, buckets);
+  const pages = Math.max(1, Math.ceil(list.length / PER_PAGE));
+  const page = Math.min(filters.page, pages);
+  const shown = list.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+  const active =
+    filters.ages.length + (filters.taille ? 1 : 0) + (filters.prixMin !== null || filters.prixMax !== null ? 1 : 0) + filters.dispo.length;
 
   return (
     <>
-      <CatalogueHero title={category?.label ?? "Tous nos produits"} ages={category?.ages} />
-      <section className="bg-creme px-4 pb-24 sm:px-8">
+      {theme.hero && <CollectionHero hero={theme.hero} />}
+
+      <section id="articles" className="scroll-mt-20 bg-white px-4 pb-14 pt-8 sm:px-8 sm:pt-10">
         <div className="mx-auto max-w-6xl">
-          {/* Filtres */}
-          <div className="sticky top-16 z-30 -mx-4 border-b border-ligne/70 bg-creme/95 px-4 py-3 backdrop-blur sm:top-18 sm:-mx-8 sm:px-8">
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-              <nav aria-label="Catégories" className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
-                <ul className="flex w-max gap-2">
-                  {chips.map((c) => {
-                    const active = (category?.slug ?? null) === c.slug;
-                    return (
-                      <li key={c.label}>
-                        <Link
-                          href={href(c.slug)}
-                          aria-current={active ? "page" : undefined}
-                          className={`block whitespace-nowrap rounded-full px-4 py-2 text-sm font-bold ring-1 transition ${
-                            active ? "bg-marine text-white ring-marine" : "bg-white text-marine ring-ligne hover:ring-rose-vif"
-                          }`}
-                        >
-                          {c.label}
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </nav>
-              <Form action="/catalogue" className="relative min-w-0 lg:w-72" role="search">
-                {category && <input type="hidden" name="categorie" value={category.slug} />}
-                <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-gris" aria-hidden />
-                <input
-                  type="search"
-                  name="q"
-                  defaultValue={q}
-                  placeholder="Rechercher : robe, jean…"
-                  aria-label="Rechercher un article"
-                  maxLength={60}
-                  className="h-10 w-full rounded-full border border-ligne bg-white pl-10 pr-4 text-sm text-encre outline-none placeholder:text-gris/70 focus:border-ciel focus:ring-4 focus:ring-ciel/20"
-                />
-              </Form>
+          <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+            <div>
+              <h1 className="font-titre text-3xl font-bold leading-tight text-marine sm:text-4xl">{q ? `Recherche : « ${q} »` : theme.title}</h1>
+              <p className="mt-1 text-sm font-semibold text-gris" aria-live="polite">
+                {list.length} produit{list.length > 1 ? "s" : ""} trouvé{list.length > 1 ? "s" : ""}
+              </p>
             </div>
+            {products.length > 0 && (
+              <Form action="/catalogue" className="flex items-center gap-2.5">
+                <Hidden params={params} skip={["tri", "page"]} />
+                <span className="text-sm font-semibold text-encre">Trier par :</span>
+                <SortSelect value={filters.tri} options={[...SORTS]} />
+                <noscript>
+                  <button type="submit" className="rounded-xl bg-marine px-3 py-2 text-sm font-bold text-white">
+                    Trier
+                  </button>
+                </noscript>
+              </Form>
+            )}
           </div>
 
-          {products.length > 0 ? (
-            <>
-              <p className="mt-6 text-sm font-bold text-gris" aria-live="polite">
-                {products.length} article{products.length > 1 ? "s" : ""}
-                {category ? ` · ${category.label}` : ""}
-                {q ? ` · recherche « ${q} »` : ""}
-              </p>
-              <ul className="mt-4 grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
-                {products.map((p, i) => (
-                  <li key={p.id}>
-                    <ProductCard product={p} priority={i < 4} />
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : filtered ? (
-            <div className="mx-auto mt-16 max-w-md text-center">
-              <span className="mx-auto grid size-16 place-items-center rounded-3xl bg-ciel-pale text-ciel-fonce">
-                <SearchX className="size-8" aria-hidden />
-              </span>
-              <p className="mt-5 font-titre text-2xl font-bold text-encre">
-                {q ? "Aucun article ne correspond" : "Pas encore d'article ici"}
-              </p>
-              <p className="mt-2 text-gris">
-                {q ? "Essayez un autre mot, ou retirez le filtre." : "Cette catégorie se remplit bientôt. Voyez les autres en attendant."}
-              </p>
-              <Link
-                href="/catalogue"
-                className="mt-6 inline-flex rounded-full bg-jaune-vif px-6 py-3 font-extrabold text-marine shadow-md transition hover:brightness-105"
-              >
-                Voir tous nos produits
-              </Link>
-            </div>
-          ) : (
+          {products.length === 0 && !q ? (
             <Suspense fallback={null}>
               <EmptyCatalogue />
             </Suspense>
+          ) : (
+            <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[15rem_1fr] lg:gap-8">
+              <aside aria-label="Filtres" className="lg:sticky lg:top-24 lg:self-start">
+                <FiltersToggle active={active}>
+                  <FiltersPanel current={key} theme={theme} filters={filters} counts={counts(products, buckets)} q={q} />
+                </FiltersToggle>
+              </aside>
+
+              <div className="min-w-0">
+                {shown.length > 0 ? (
+                  <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4">
+                    {shown.map((p, i) => (
+                      <li key={p.id}>
+                        <ProductCard product={p} priority={i < 4} accent={theme} />
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <div className="mx-auto mt-6 max-w-md text-center">
+                    <span className="mx-auto grid size-16 place-items-center rounded-3xl bg-ciel-pale text-ciel-fonce">
+                      <SearchX className="size-8" aria-hidden />
+                    </span>
+                    <p className="mt-5 font-titre text-2xl font-bold text-encre">Aucun article ne correspond</p>
+                    <p className="mt-2 text-gris">Essayez d&apos;autres choix, ou retirez les filtres.</p>
+                    <Link
+                      href={key === "tous" ? "/catalogue" : `/catalogue?categorie=${key}`}
+                      className="mt-6 inline-flex rounded-full bg-jaune-vif px-6 py-3 font-extrabold text-marine shadow-md transition hover:brightness-105"
+                    >
+                      Retirer les filtres
+                    </Link>
+                  </div>
+                )}
+
+                {pages > 1 && (
+                  <nav aria-label="Pages" className="mt-10 flex flex-wrap items-center justify-center gap-2">
+                    {page > 1 && (
+                      <Link href={catalogueHref(params, { page: page === 2 ? null : String(page - 1) })} className="px-3 py-2 text-sm font-bold text-marine hover:underline">
+                        Précédent
+                      </Link>
+                    )}
+                    {pageList(page, pages).map((n, i) =>
+                      n === null ? (
+                        <span key={`e${i}`} className="px-1 text-gris" aria-hidden>
+                          …
+                        </span>
+                      ) : (
+                        <Link
+                          key={n}
+                          href={catalogueHref(params, { page: n === 1 ? null : String(n) })}
+                          aria-current={n === page ? "page" : undefined}
+                          className={`grid size-10 place-items-center rounded-full text-sm font-extrabold ring-1 transition ${
+                            n === page ? `ring-transparent ${theme.button}` : "bg-white text-marine ring-ligne hover:ring-marine/40"
+                          }`}
+                        >
+                          {n}
+                        </Link>
+                      ),
+                    )}
+                    {page < pages && (
+                      <Link href={catalogueHref(params, { page: String(page + 1) })} className="px-3 py-2 text-sm font-bold text-marine hover:underline">
+                        Suivant
+                      </Link>
+                    )}
+                  </nav>
+                )}
+              </div>
+            </div>
           )}
+
+          <div className="mt-14">
+            <Suspense fallback={null}>
+              <Reassurance />
+            </Suspense>
+          </div>
         </div>
       </section>
+
+      <AccountBanner />
     </>
   );
+}
+
+/** Numéros de page affichés : la première, la dernière, et deux autour de la page courante ; `null` = « … ». */
+function pageList(page: number, pages: number): (number | null)[] {
+  const keep = new Set([1, pages, page - 1, page, page + 1].filter((n) => n >= 1 && n <= pages));
+  const out: (number | null)[] = [];
+  [...keep].sort((a, b) => a - b).forEach((n, i, arr) => {
+    if (i > 0 && n - arr[i - 1] > 1) out.push(null);
+    out.push(n);
+  });
+  return out;
 }
 
 /** Catalogue encore vide : quelques vêtements dessinés, et deux façons de nous joindre. */
 async function EmptyCatalogue() {
   const { phone } = await getShopInfo();
   return (
-    <div className="mt-10 overflow-hidden rounded-[2.5rem] bg-white px-6 py-12 text-center ring-1 ring-ligne sm:px-12">
+    <div className="mt-8 overflow-hidden rounded-[2.5rem] bg-creme px-6 py-12 text-center ring-1 ring-ligne sm:px-12">
       <div className="relative mx-auto flex max-w-lg items-start justify-center gap-3 sm:gap-6" aria-hidden>
         <BodyOnHanger fill="#fddf60" stroke="#7a5c00" className="relative h-24 w-auto sm:h-32" />
         <DressOnHanger fill="#f273cb" stroke="#a3156f" className="relative h-24 w-auto sm:h-32" />
@@ -169,8 +200,7 @@ async function EmptyCatalogue() {
       </div>
       <p className="mt-8 font-titre text-3xl font-bold text-encre">Les premiers articles arrivent</p>
       <p className="mx-auto mt-3 max-w-lg text-lg text-gris">
-        Le catalogue se remplit. En attendant, passez nous voir à Fidjrossè ou écrivez-nous : nous vous dirons ce qui vient
-        d&apos;arriver.
+        Le catalogue se remplit. En attendant, passez nous voir à Fidjrossè ou écrivez-nous : nous vous dirons ce qui vient d&apos;arriver.
       </p>
       <div className="mt-8 flex flex-wrap justify-center gap-3">
         <a
@@ -196,25 +226,26 @@ async function EmptyCatalogue() {
 
 function CatalogueSkeleton() {
   return (
-    <section className="bg-creme px-4 pb-24 sm:px-8" aria-hidden>
+    <section className="bg-white px-4 pb-24 pt-10 sm:px-8" aria-hidden>
       <div className="mx-auto max-w-6xl">
-        <div className="flex justify-between gap-3 py-3">
-          <span className="h-10 w-full rounded-full bg-white ring-1 ring-ligne sm:w-[30rem]" />
-          <span className="hidden h-10 w-72 rounded-full bg-white ring-1 ring-ligne lg:block" />
-        </div>
-        <ul className="mt-10 grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
-          {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
-            <li key={i}>
-              <div className="overflow-hidden rounded-2xl bg-white ring-1 ring-ligne">
-                <div className="aspect-4/5 animate-pulse bg-[#f4f1f3]" />
-                <div className="space-y-2 p-4">
-                  <div className="h-4 w-2/3 rounded-full bg-creme" />
-                  <div className="h-4 w-1/3 rounded-full bg-creme" />
+        <div className="h-10 w-72 rounded-2xl bg-creme" />
+        <div className="mt-6 grid grid-cols-1 gap-8 lg:grid-cols-[15rem_1fr]">
+          <div className="hidden h-[32rem] rounded-2xl bg-creme lg:block" />
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4">
+            {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+              <li key={i}>
+                <div className="overflow-hidden rounded-2xl bg-white ring-1 ring-ligne">
+                  <div className="aspect-square animate-pulse bg-[#f4f4f6]" />
+                  <div className="space-y-2 p-3.5">
+                    <div className="h-4 w-2/3 rounded-full bg-creme" />
+                    <div className="h-4 w-1/3 rounded-full bg-creme" />
+                    <div className="h-9 rounded-full bg-creme" />
+                  </div>
                 </div>
-              </div>
-            </li>
-          ))}
-        </ul>
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
     </section>
   );
