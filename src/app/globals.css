@@ -35,13 +35,6 @@ html {
   scroll-behavior: smooth;
 }
 
-/* Défilement fluide de l'accueil immersif (Lenis) : il gère lui-même l'inertie. */
-html.lenis,
-html.lenis body {
-  height: auto;
-  scroll-behavior: auto;
-}
-
 body {
   background: var(--color-creme);
   color: var(--color-encre);

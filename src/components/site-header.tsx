@@ -3,25 +3,45 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { hasSession } from "@/lib/auth/session";
 import logo from "../../public/logo-lapoopyy.png";
+import { MobileMenu } from "./mobile-menu";
 
-const accountClass = "rounded-full bg-ciel-pale px-4 py-2 text-ciel-fonce hover:bg-ciel/20";
+export const SITE_LINKS = [
+  { href: "/#portants", label: "Les portants" },
+  { href: "/#commander", label: "Comment commander" },
+  { href: "/#boutique", label: "La boutique" },
+];
 
-export function SiteHeader() {
+const accountClass =
+  "inline-flex items-center rounded-full bg-jaune px-5 py-2.5 text-sm font-extrabold text-encre shadow-sm shadow-jaune/50 transition hover:brightness-95";
+
+/**
+ * Barre de navigation du site. `overlay` : posée sur l'image d'accueil (fixe, verre dépoli) ;
+ * sinon collée en haut de page. Le compte (connecté ou non) se charge à part, sans bloquer la barre.
+ */
+export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
   return (
-    <header className="sticky top-0 z-40 border-b border-ligne/80 bg-creme/90 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
-        <Link href="/" className="flex items-center" aria-label="Lapoopyy Store, accueil">
-          <Image src={logo} alt="" className="h-11 w-auto" priority />
+    <header
+      className={`${overlay ? "fixed" : "sticky"} inset-x-0 top-0 z-40 border-b border-white/40 bg-white/80 shadow-[0_1px_0_rgba(0,0,0,0.03)] backdrop-blur-md`}
+    >
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:h-[4.5rem] sm:px-8">
+        <Link href="/" className="flex shrink-0 items-center" aria-label="Lapoopyy Store, accueil">
+          <Image src={logo} alt="" className="h-11 w-auto sm:h-12" priority />
         </Link>
-        <nav className="flex items-center gap-1 text-sm font-bold sm:gap-2">
-          <Link href="/#portants" className="rounded-full px-3 py-2 hover:bg-jaune-pale sm:px-4">
-            La boutique
-          </Link>
-          {/* Dépend de la session : rendu à la demande, le reste de l'en-tête reste statique. */}
+
+        <nav aria-label="Navigation principale" className="hidden items-center gap-1 md:flex">
+          {SITE_LINKS.map((l) => (
+            <Link key={l.href} href={l.href} className="rounded-full px-4 py-2 text-[15px] font-bold text-encre/80 transition hover:bg-jaune-pale hover:text-encre">
+              {l.label}
+            </Link>
+          ))}
+        </nav>
+
+        <div className="flex items-center gap-2">
           <Suspense fallback={<span className={`${accountClass} invisible`}>Se connecter</span>}>
             <AccountLink />
           </Suspense>
-        </nav>
+          <MobileMenu links={SITE_LINKS} />
+        </div>
       </div>
     </header>
   );
