@@ -6,7 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { LapoopyyWordmark } from "@/components/lapoopyy-wordmark";
 import facade from "../../../public/boutique/facade-jour.webp";
 
-// Image de la façade (1280 × 720) : le point visé par le zoom est le milieu de la porte, à droite.
+// Image de la façade (1280 × 720) : le recul part de la porte, à droite, et finit sur la façade entière.
 const IMG_W = 1280;
 const IMG_H = 720;
 const DOOR = { x: 1000, y: 400 };
@@ -17,48 +17,51 @@ const ZOOM_MS = 3800;
 type Frame = { x: number; y: number; s: number };
 
 /**
- * Cadrages de départ (façade entière, enseigne sous la barre de navigation) et d'arrivée (la porte, à droite
- * sur ordinateur, au centre sur téléphone). Transformation : translate(x, y) scale(s), origine en haut à gauche.
+ * Cadrages de départ (au plus près de la porte, à droite sur ordinateur, au centre sur téléphone) et
+ * d'arrivée (la façade entière). Transformation : translate(x, y) scale(s), origine en haut à gauche.
  */
-function frames(w: number, h: number): { from: Frame; to: Frame } {
+function frames(w: number, h: number): { close: Frame; full: Frame } {
   const portrait = w / h < 1;
+  // Échelle qui couvre l'écran sous la barre de navigation.
+  const cover = Math.max(w / IMG_W, (h - NAV_H) / IMG_H);
 
-  let from: Frame;
+  let full: Frame;
   if (portrait) {
-    // Enseigne entière en largeur (les murs gris des côtés sont rognés), fond flou au-dessus et en dessous.
-    const s = (w / IMG_W) * 1.32;
-    from = { s, x: w / 2 - SIGN.centerX * s, y: Math.max(NAV_H + 16, (h - IMG_H * s) / 2.4) };
+    // Toute l'image en largeur (palmiers compris), sur le fond flou, centrée dans l'espace libre entre
+    // la barre et le texte d'accueil (environ 400 px en bas de l'écran).
+    const s = w / IMG_W;
+    full = { s, x: 0, y: Math.max(NAV_H + 8, NAV_H + (h - 400 - NAV_H - IMG_H * s) / 2) };
   } else {
     // Façade entière sous la barre : l'image couvre la largeur et descend jusqu'en bas de l'écran,
     // l'enseigne juste sous la barre (sur un écran très large, le bas du gazon est rogné).
-    const s = Math.max(w / IMG_W, (h - NAV_H) / IMG_H);
-    const y = Math.min(NAV_H, Math.max(h - IMG_H * s, NAV_H + 8 - SIGN.top * s));
-    from = { s, x: (w - IMG_W * s) / 2, y };
+    const y = Math.min(NAV_H, Math.max(h - IMG_H * cover, NAV_H + 8 - SIGN.top * cover));
+    full = { s: cover, x: (w - IMG_W * cover) / 2, y };
   }
 
-  const s1 = portrait ? (h / IMG_H) * 1.45 : from.s * 1.45;
+  const s1 = portrait ? (h / IMG_H) * 1.45 : cover * 1.45;
   const target = portrait ? { x: w * 0.5, y: h * 0.46 } : { x: w * 0.76, y: h * 0.57 };
-  const to = { s: s1, x: target.x - DOOR.x * s1, y: target.y - DOOR.y * s1 };
-  // À l'arrivée, l'image couvre tout l'écran : jamais de bord vide.
-  to.x = Math.min(0, Math.max(w - IMG_W * s1, to.x));
-  to.y = Math.min(0, Math.max(h - IMG_H * s1, to.y));
-  return { from, to };
+  const close = { s: s1, x: target.x - DOOR.x * s1, y: target.y - DOOR.y * s1 };
+  // Au plus près, l'image couvre tout l'écran : jamais de bord vide.
+  close.x = Math.min(0, Math.max(w - IMG_W * s1, close.x));
+  close.y = Math.min(0, Math.max(h - IMG_H * s1, close.y));
+  return { close, full };
 }
 
 const transform = (f: Frame) => `translate3d(${f.x}px, ${f.y}px, 0) scale(${f.s})`;
 
 /**
- * Ouverture de l'accueil : écran « On allume la boutique… », puis la caméra s'approche de la porte
- * et « Bienvenue chez Lapoopyy Store » apparaît. Sans animation si le visiteur a réduit les animations.
+ * Ouverture de l'accueil : écran « On allume la boutique… », puis le site apparaît au plus près de la porte
+ * et la caméra recule jusqu'à la façade entière, pendant que « Bienvenue chez Lapoopyy Store » apparaît.
+ * Sans animation si le visiteur a réduit les animations.
  */
 export function HeroIntro({ actions }: { actions: ReactNode }) {
   const stage = useRef<HTMLDivElement>(null);
   const layer = useRef<HTMLDivElement>(null);
   const [loaded, setLoaded] = useState(false);
-  const [phase, setPhase] = useState<"chargement" | "facade" | "zoom" | "fin">("chargement");
+  const [phase, setPhase] = useState<"chargement" | "porte" | "recul" | "fin">("chargement");
 
   // Place l'image sans animation (premier affichage, redimensionnement).
-  const place = useCallback((which: "from" | "to") => {
+  const place = useCallback((which: "close" | "full") => {
     const el = layer.current;
     const box = stage.current;
     if (!el || !box) return;
@@ -67,7 +70,7 @@ export function HeroIntro({ actions }: { actions: ReactNode }) {
     el.style.transform = transform(f);
   }, []);
 
-  useLayoutEffect(() => place("from"), [place]);
+  useLayoutEffect(() => place("close"), [place]);
 
   // Image déjà en cache (chargée avant l'hydratation) ou réseau très lent : on n'attend pas indéfiniment.
   useEffect(() => {
@@ -81,8 +84,8 @@ export function HeroIntro({ actions }: { actions: ReactNode }) {
     return () => window.clearTimeout(t);
   }, []);
 
-  // Fin du chargement : l'écran « On allume la boutique… » reste au moins 1,5 s, la façade entière
-  // apparaît, puis la caméra avance vers la porte.
+  // Fin du chargement : l'écran « On allume la boutique… » reste au moins 1,5 s, s'efface sur la porte
+  // vue de près, puis la caméra recule jusqu'à la façade entière.
   const mountedAt = useRef(0);
   useEffect(() => {
     mountedAt.current = performance.now();
@@ -94,19 +97,19 @@ export function HeroIntro({ actions }: { actions: ReactNode }) {
     let t2 = 0;
     const t1 = window.setTimeout(() => {
       if (reduced) {
-        place("to");
+        place("full");
         setPhase("fin");
         return;
       }
-      setPhase("facade");
+      setPhase("porte");
       t2 = window.setTimeout(() => {
         const el = layer.current;
         const box = stage.current;
         if (!el || !box) return;
-        setPhase("zoom");
-        el.style.transition = `transform ${ZOOM_MS}ms cubic-bezier(0.5, 0.05, 0.2, 1)`;
-        el.style.transform = transform(frames(box.clientWidth, box.clientHeight).to);
-      }, 1100);
+        setPhase("recul");
+        el.style.transition = `transform ${ZOOM_MS}ms cubic-bezier(0.45, 0, 0.15, 1)`;
+        el.style.transform = transform(frames(box.clientWidth, box.clientHeight).full);
+      }, 900);
     }, wait);
     return () => {
       window.clearTimeout(t1);
@@ -125,19 +128,19 @@ export function HeroIntro({ actions }: { actions: ReactNode }) {
   }, [phase]);
 
   useEffect(() => {
-    if (phase !== "zoom") return;
+    if (phase !== "recul") return;
     const t = window.setTimeout(() => setPhase("fin"), ZOOM_MS);
     return () => window.clearTimeout(t);
   }, [phase]);
 
   // Redimensionnement : recadrage immédiat sur l'état courant.
   useEffect(() => {
-    const onResize = () => place(phase === "chargement" || phase === "facade" ? "from" : "to");
+    const onResize = () => place(phase === "chargement" || phase === "porte" ? "close" : "full");
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, [phase, place]);
 
-  const showText = phase === "zoom" || phase === "fin";
+  const showText = phase === "recul" || phase === "fin";
 
   return (
     <section
@@ -150,7 +153,7 @@ export function HeroIntro({ actions }: { actions: ReactNode }) {
 
       <div
         ref={layer}
-        className="absolute left-0 top-0 origin-top-left will-change-transform"
+        className="absolute left-0 top-0 origin-top-left shadow-[0_24px_60px_rgba(0,0,0,0.35)] will-change-transform"
         style={{ width: IMG_W, height: IMG_H }}
       >
         <Image
@@ -167,14 +170,14 @@ export function HeroIntro({ actions }: { actions: ReactNode }) {
 
       {/* Voile de lisibilité du texte, qui arrive avec lui. */}
       <div
-        className={`pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(15,25,45,0.15)_0%,rgba(15,25,45,0)_30%,rgba(15,25,45,0.55)_75%,rgba(15,25,45,0.8)_100%)] transition-opacity duration-1600 sm:bg-[linear-gradient(90deg,rgba(15,25,45,0.72)_0%,rgba(15,25,45,0.38)_40%,rgba(15,25,45,0)_60%)] ${
+        className={`pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(15,25,45,0.15)_0%,rgba(15,25,45,0)_30%,rgba(15,25,45,0.55)_75%,rgba(15,25,45,0.8)_100%)] transition-opacity duration-1600 sm:bg-[linear-gradient(0deg,rgba(15,25,45,0.82)_0%,rgba(15,25,45,0.5)_30%,rgba(15,25,45,0)_58%),linear-gradient(90deg,rgba(15,25,45,0.35)_0%,rgba(15,25,45,0)_50%)] ${
           showText ? "opacity-100 delay-1400" : "opacity-0"
         }`}
         aria-hidden
       />
 
-      {/* Texte d'accueil */}
-      <div className="absolute inset-0 flex items-end pb-14 sm:items-center sm:pb-0">
+      {/* Texte d'accueil, en bas : la façade (enseigne, vitrine, porte) reste dégagée. */}
+      <div className="absolute inset-0 flex items-end pb-14 sm:pb-16">
         <div className="mx-auto w-full max-w-6xl px-5 sm:px-8">
           <div className="max-w-2xl">
             <p
@@ -191,8 +194,8 @@ export function HeroIntro({ actions }: { actions: ReactNode }) {
             >
               <span className="sr-only">Lapoopyy Store</span>
               <span aria-hidden className="block">
-                <LapoopyyWordmark className="block text-[4.1rem] sm:text-[7rem]" />
-                <span className="mt-1 flex items-center gap-3 pl-1 text-[2.1rem] text-white sm:gap-4 sm:text-[3.25rem]">
+                <LapoopyyWordmark className="block text-[4.1rem] sm:text-[5.5rem]" />
+                <span className="mt-1 flex items-center gap-3 pl-1 text-[2.1rem] text-white sm:gap-4 sm:text-[2.75rem]">
                   <span className="h-1.5 w-7 rounded-full bg-rose sm:w-10" />
                   Store
                   <span className="h-1.5 w-7 rounded-full bg-rose sm:w-10" />
@@ -200,7 +203,7 @@ export function HeroIntro({ actions }: { actions: ReactNode }) {
               </span>
             </h1>
             <p
-              className={`mt-4 max-w-md text-lg font-semibold text-white/90 transition duration-1000 sm:text-xl ${
+              className={`mt-4 max-w-md text-lg font-semibold text-white/90 transition duration-1000 sm:max-w-lg sm:text-xl ${
                 showText ? "translate-y-0 opacity-100 delay-2500" : "translate-y-4 opacity-0"
               }`}
             >
