@@ -154,12 +154,29 @@ if (process.argv.includes("--envoyer")) {
   const allow = new Set((config.uri_allow_list ?? "").split(",").map((s) => s.trim()).filter(Boolean));
   for (const u of [`${SITE}/**`, "http://localhost:3000/**"]) allow.add(u);
 
-  const body = { site_url: SITE, uri_allow_list: [...allow].join(",") };
+  const patch = (body) => fetch(api, { method: "PATCH", headers, body: JSON.stringify(body) });
+
+  // 1. L'adresse du site et les adresses de retour (possible sur toutes les offres).
+  const urls = { site_url: SITE, uri_allow_list: [...allow].join(",") };
+  const urlsRes = await patch(urls);
+  if (!urlsRes.ok) throw new Error(`Adresses : ${urlsRes.status} ${await urlsRes.text()}`);
+  console.log(`Adresse du site : ${SITE} (avant : ${config.site_url}). Adresses de retour : ${urls.uri_allow_list}.`);
+
+  // 2. Les modèles : Supabase les refuse sur l'offre gratuite tant que l'envoi passe par son service par défaut
+  //    (il faut d'abord brancher un service d'envoi : Authentication › Emails › SMTP Settings).
+  const templates = {};
   for (const t of TEMPLATES) {
-    body[`mailer_subjects_${t.name}`] = t.subject;
-    body[`mailer_templates_${t.name}_content`] = html(t);
+    templates[`mailer_subjects_${t.name}`] = t.subject;
+    templates[`mailer_templates_${t.name}_content`] = html(t);
   }
-  const res = await fetch(api, { method: "PATCH", headers, body: JSON.stringify(body) });
-  if (!res.ok) throw new Error(`Envoi : ${res.status} ${await res.text()}`);
-  console.log(`Supabase à jour : adresse du site ${SITE} (avant : ${config.site_url}), adresses de retour ${body.uri_allow_list}, ${TEMPLATES.length} modèles.`);
+  const tplRes = await patch(templates);
+  if (tplRes.ok) console.log(`${TEMPLATES.length} modèles d'e-mail en place.`);
+  else {
+    const err = await tplRes.json().catch(() => ({}));
+    if (err.error?.code === "entitlement_required") {
+      console.error("Modèles refusés : brancher d'abord un service d'envoi (SMTP) dans Supabase, puis relancer cette commande.");
+      process.exit(2);
+    }
+    throw new Error(`Modèles : ${tplRes.status} ${JSON.stringify(err)}`);
+  }
 }
