@@ -40,8 +40,9 @@ export function SiteHeader() {
           <SiteNavLinks links={SITE_LINKS} categories={MENU_CATEGORIES} />
         </nav>
 
-        <div className="ml-auto flex items-center gap-0.5 sm:gap-1">
-          <SearchBox className="mr-2 hidden lg:block" />
+        {/* Sur grand écran, la recherche prend toute la place entre les liens et les icônes : pas de vide au milieu. */}
+        <div className="ml-auto flex items-center gap-0.5 sm:gap-1 lg:ml-6 lg:flex-1">
+          <SearchBox className="mr-2 hidden flex-1 lg:block" />
           <Link href="/catalogue" className={`${iconButton} hidden md:grid lg:hidden`} aria-label="Rechercher un produit">
             <Search className="size-[22px]" aria-hidden />
           </Link>
@@ -66,7 +67,7 @@ export function SiteHeader() {
           <MobileMenu
             links={SITE_LINKS}
             categories={MENU_CATEGORIES}
-            search={<SearchBox wide />}
+            search={<SearchBox />}
             phone={
               <Suspense fallback={null}>
                 <PhoneLink />
@@ -80,7 +81,7 @@ export function SiteHeader() {
 }
 
 /** Recherche dans le catalogue (« Rechercher un produit… »). */
-function SearchBox({ wide = false, className = "" }: { wide?: boolean; className?: string }) {
+function SearchBox({ className = "" }: { className?: string }) {
   return (
     <Form action="/catalogue" role="search" className={`relative ${className}`}>
       <input
@@ -89,9 +90,7 @@ function SearchBox({ wide = false, className = "" }: { wide?: boolean; className
         placeholder="Rechercher un produit…"
         aria-label="Rechercher un produit"
         maxLength={60}
-        className={`h-11 rounded-full border border-ligne bg-white pl-4 pr-12 text-sm text-encre outline-none transition placeholder:text-gris focus:border-ciel focus:ring-4 focus:ring-ciel/20 ${
-          wide ? "w-full" : "w-52 xl:w-64"
-        }`}
+        className="h-11 w-full rounded-full border border-ligne bg-white pl-4 pr-12 text-sm text-encre outline-none transition placeholder:text-gris focus:border-ciel focus:ring-4 focus:ring-ciel/20"
       />
       <button
         type="submit"

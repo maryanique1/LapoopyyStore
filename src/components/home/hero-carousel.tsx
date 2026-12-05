@@ -44,7 +44,7 @@ const SLIDES: Slide[] = [
     text: "Robes, sweats, jeans : des articles importés, pièces uniques.",
     cta: { href: "/#nouveautes", label: "Voir les nouveautés" },
     image: enfants,
-    position: "object-[72%_50%] lg:object-[50%_18%]",
+    position: "object-[72%_50%] lg:object-[88%_50%]",
   },
   {
     id: "accessoires",
@@ -57,7 +57,7 @@ const SLIDES: Slide[] = [
     text: "Baskets, ballerines, sacs et chapeaux pour compléter chaque tenue.",
     cta: { href: "/catalogue?categorie=chaussures-accessoires", label: "Voir les chaussures" },
     image: accessoires,
-    position: "object-[96%_50%] lg:object-[50%_62%]",
+    position: "object-[96%_50%] lg:object-[100%_50%]",
   },
 ];
 
@@ -71,9 +71,9 @@ function subscribeReduced(onChange: () => void) {
 }
 
 /**
- * Bandeau de l'accueil (maquette) : trois images qui défilent, le texte à gauche, posé sur l'image sans voile
- * (une ombre douce sous le texte le garde lisible). Défilement automatique, suspendu au survol et au clavier ;
- * jamais si l'appareil demande moins d'animations. Sur téléphone : l'image au-dessus, le texte dessous.
+ * Bandeau de l'accueil : trois images qui défilent. Le texte est sur un aplat net, jamais sur la photo (ni voile,
+ * ni flou, ni ombre) : à gauche sur grand écran, la photo entière à droite ; sur téléphone, sous l'image.
+ * Défilement automatique, suspendu au survol et au clavier ; jamais si l'appareil demande moins d'animations.
  */
 export function HeroCarousel() {
   const [index, setIndex] = useState(0);
@@ -94,7 +94,7 @@ export function HeroCarousel() {
     <section
       aria-roledescription="carrousel"
       aria-label="À la une"
-      className="relative overflow-hidden bg-marine lg:aspect-[2.8/1] lg:max-h-160 lg:min-h-92"
+      className="relative w-full overflow-hidden bg-marine lg:aspect-[2.8/1] lg:max-h-160 lg:min-h-92"
       onPointerEnter={(e) => e.pointerType === "mouse" && setHeld(true)}
       onPointerLeave={(e) => e.pointerType === "mouse" && setHeld(false)}
       onFocus={() => setHeld(true)}
@@ -109,19 +109,29 @@ export function HeroCarousel() {
     >
       <h1 className="sr-only">Lapoopyy Store : vêtements, chaussures et accessoires pour enfants de 0 à 12 ans</h1>
 
-      {/* Images */}
-      <div className="relative aspect-video overflow-hidden lg:absolute lg:inset-0 lg:aspect-auto">
+      {/* Images : sur grand écran, elles commencent après la colonne de texte (28rem) alignée sur le contenu du site. */}
+      <div className="relative aspect-video overflow-hidden lg:absolute lg:inset-y-0 lg:left-[calc(max(2rem,(100%-72rem)/2+2rem)+30.5rem)] lg:right-0 lg:aspect-auto lg:rounded-l-[2.5rem]">
         {SLIDES.map((s, i) => (
           <div key={s.id} className={`absolute inset-0 transition-opacity duration-700 ${i === index ? "opacity-100" : "opacity-0"}`} aria-hidden>
             {s.id === "boutique" ? (
-              <Facade />
+              <Image
+                src={s.image}
+                alt=""
+                fill
+                loading="eager"
+                fetchPriority="high"
+                data-facade=""
+                sizes="(min-width: 1024px) 60vw, 100vw"
+                className="origin-[45%_58%] animate-recul object-cover"
+              />
             ) : (
-              <Image src={s.image} alt="" fill sizes="100vw" className={`object-cover ${s.position}`} />
+              <Image src={s.image} alt="" fill sizes="(min-width: 1024px) 60vw, 100vw" className={`object-cover ${s.position}`} />
             )}
           </div>
         ))}
-        <span className="absolute -left-12 -top-12 size-28 rounded-full bg-jaune-vif lg:-left-16 lg:-top-16 lg:size-40" aria-hidden />
       </div>
+      {/* Entre 1024 et 1280 px, le texte commence trop près du bord : pas de rond jaune. */}
+      <span className="absolute -left-12 -top-12 size-28 rounded-full bg-jaune-vif lg:hidden xl:-left-16 xl:-top-16 xl:block xl:size-40" aria-hidden />
 
       {/* Textes : les trois occupent la même case (pas de saut de hauteur d'une image à l'autre). */}
       <div className="relative lg:absolute lg:inset-0">
@@ -134,7 +144,7 @@ export function HeroCarousel() {
                 aria-roledescription="diapositive"
                 aria-label={`${i + 1} sur ${SLIDES.length}`}
                 inert={i !== index}
-                className={`[grid-area:1/1] transition duration-500 lg:[text-shadow:0_1px_3px_rgb(0_0_0/0.55),0_2px_18px_rgb(0_0_0/0.45)] ${i === index ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-2 opacity-0"}`}
+                className={`[grid-area:1/1] transition duration-500 ${i === index ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-2 opacity-0"}`}
               >
                 <p className="font-titre text-sm font-semibold uppercase tracking-[0.25em] text-white/90">{s.eyebrow}</p>
                 <h2 className="mt-3 max-w-lg font-titre text-[2.1rem] font-bold leading-[1.05] text-white sm:text-5xl lg:max-w-md lg:text-[2.9rem] xl:text-[3.5rem]">
@@ -143,7 +153,7 @@ export function HeroCarousel() {
                 <p className="mt-4 max-w-md text-white/85 lg:max-w-sm lg:text-[17px]">{s.text}</p>
                 <Link
                   href={s.cta.href}
-                  className="mt-6 inline-flex items-center gap-2 rounded-full bg-jaune-vif px-6 py-3.5 font-extrabold text-marine shadow-lg shadow-black/20 transition [text-shadow:none] hover:brightness-105"
+                  className="mt-6 inline-flex items-center gap-2 rounded-full bg-jaune-vif px-6 py-3.5 font-extrabold text-marine shadow-lg shadow-black/20 transition hover:brightness-105"
                 >
                   {s.cta.label}
                 </Link>
@@ -170,31 +180,5 @@ export function HeroCarousel() {
 
       <span className="absolute -bottom-14 -right-14 size-28 rounded-full bg-rose-vif lg:-bottom-16 lg:-right-16 lg:size-36" aria-hidden />
     </section>
-  );
-}
-
-/**
- * La façade : sur grand écran, la photo nette à droite (fondue à gauche) sur sa propre miniature floutée ;
- * sur téléphone, la photo entière. À l'arrivée, elle recule depuis la porte.
- */
-function Facade() {
-  return (
-    <>
-      <div
-        className="absolute inset-0 hidden scale-110 bg-cover bg-center blur-2xl lg:block"
-        style={{ backgroundImage: `url(${facade.blurDataURL})` }}
-      />
-      <div className="absolute inset-0 overflow-hidden lg:left-auto">
-        <Image
-          src={facade}
-          alt=""
-          loading="eager"
-          fetchPriority="high"
-          data-facade=""
-          sizes="(min-width: 1024px) 66vw, 100vw"
-          className="size-full origin-[45%_58%] animate-recul object-cover lg:w-auto lg:max-w-none lg:mask-[linear-gradient(90deg,transparent,#000_26%)]"
-        />
-      </div>
-    </>
   );
 }
