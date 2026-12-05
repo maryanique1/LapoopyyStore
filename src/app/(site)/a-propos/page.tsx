@@ -23,7 +23,8 @@ export default function AboutPage() {
         image={hero}
         bg="bg-[#fbe4f0]"
         label="À propos de Lapoopyy Store"
-        focus="object-[78%_50%]"
+        focus="object-[98%_50%]"
+        mobileMaxHeight="max-h-[64vw]"
         decor={<span className="absolute -left-10 top-[55%] hidden size-24 rounded-full bg-ciel/50 lg:block" aria-hidden />}
       >
         <Heart className="mb-2 hidden size-9 -rotate-12 text-rose-vif lg:block" strokeWidth={2.25} aria-hidden />
@@ -61,7 +62,7 @@ function Story() {
           src={facade}
           alt="La façade de la boutique Lapoopyy Store : enseigne multicolore, vitrine avec mannequins enfants, palmiers de chaque côté"
           sizes="(min-width: 768px) 560px, 100vw"
-          className="aspect-[2/1] w-full rounded-[1.75rem] object-cover shadow-xl shadow-black/10"
+          className="aspect-2/1 w-full rounded-[1.75rem] object-cover shadow-xl shadow-black/10"
         />
         <div>
           <h2 id="titre-histoire" className="font-titre text-4xl font-bold leading-tight text-marine sm:text-5xl">
@@ -112,7 +113,7 @@ function Catalogue() {
 function Commitment() {
   return (
     <section aria-labelledby="titre-engagement" className="bg-white px-4 pb-16 pt-16 sm:px-8 sm:pt-20">
-      <div className="relative mx-auto max-w-6xl overflow-hidden rounded-[2rem] bg-[linear-gradient(100deg,#6a22bb_0%,#8f18d4_48%,#551eb0_100%)] px-6 py-9 sm:px-10 lg:py-10">
+      <div className="relative mx-auto max-w-6xl overflow-hidden rounded-4xl bg-[linear-gradient(100deg,#6a22bb_0%,#8f18d4_48%,#551eb0_100%)] px-6 py-9 sm:px-10 lg:py-10">
         <span className="absolute -bottom-14 -left-14 size-28 rounded-full bg-vert-vif sm:size-32" aria-hidden />
         <span className="absolute -bottom-16 -right-12 size-32 rounded-full bg-jaune-vif sm:size-36" aria-hidden />
         <svg viewBox="0 0 24 24" className="absolute right-8 top-5 hidden size-12 rotate-12 text-jaune-vif lg:block" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinejoin="round" aria-hidden>
