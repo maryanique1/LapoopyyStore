@@ -27,12 +27,19 @@
   --color-ligne: #ece8e1;
   --color-creme: #fffcf6;
 
-  --font-titre: var(--font-fraunces), Georgia, serif;
+  --font-titre: var(--font-fredoka), system-ui, sans-serif;
   --font-sans: var(--font-nunito), system-ui, sans-serif;
 }
 
 html {
   scroll-behavior: smooth;
+}
+
+/* Défilement fluide de l'accueil immersif (Lenis) : il gère lui-même l'inertie. */
+html.lenis,
+html.lenis body {
+  height: auto;
+  scroll-behavior: auto;
 }
 
 body {

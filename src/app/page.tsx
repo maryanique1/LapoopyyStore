@@ -1,101 +1,78 @@
-import Image, { type StaticImageData } from "next/image";
-import type { ReactNode } from "react";
-import { LapoopyyWordmark } from "@/components/lapoopyy-wordmark";
-import accueil from "../../public/boutique/accueil.webp";
-import facade from "../../public/boutique/facade-nuit.webp";
-import portant from "../../public/boutique/portant.webp";
+import Image from "next/image";
+import Link from "next/link";
+import { Suspense } from "react";
+import { ImmersiveHome } from "@/components/immersive/immersive-home";
+import { SiteFooter } from "@/components/site-footer";
+import { AccountLink } from "@/components/site-header";
+import logo from "../../public/logo-lapoopyy.png";
 
-// Version provisoire de l’accueil, avec des photos de la vraie boutique.
-// Les scènes animées (façade 3D, ouverture au scroll, portants) arrivent en phase 3.
+const glass =
+  "rounded-full bg-encre/40 px-4 py-2 font-titre font-semibold text-white ring-1 ring-white/30 backdrop-blur-md transition hover:bg-encre/60";
+
+const PORTANTS = [
+  { name: "Bébé", detail: "0 à 24 mois", bg: "bg-jaune-pale", accent: "bg-jaune" },
+  { name: "Filles", detail: "2 à 12 ans", bg: "bg-rose-pale", accent: "bg-rose" },
+  { name: "Garçons", detail: "2 à 12 ans", bg: "bg-ciel-pale", accent: "bg-ciel" },
+  { name: "Chaussures", detail: "et accessoires", bg: "bg-vert-pale", accent: "bg-vert" },
+];
 
 export default function Home() {
   return (
     <>
-      <Scene id="facade" photo={facade} alt="La façade Lapoopyy Store de nuit, enseigne allumée" tone="dark" priority>
-        <p className="text-sm font-bold uppercase tracking-[0.2em] text-jaune">Prêt-à-porter enfants · 0 à 12 ans</p>
-        <h1 className="mt-3 text-6xl leading-none sm:text-7xl">
-          <LapoopyyWordmark />
-          <span className="mt-1 block font-titre text-3xl font-semibold text-white">Store</span>
-        </h1>
-        <p className="mt-5 max-w-md text-lg text-white/85">
-          Poussez la porte : la boutique s’ouvre, les pièces vous attendent sur leurs cintres.
-        </p>
-        <div className="mt-8 flex flex-wrap gap-3">
-          <a href="#accueil" className="rounded-full bg-jaune px-6 py-3 font-extrabold text-encre shadow-lg shadow-black/20 transition hover:scale-[1.03]">
-            Entrer dans la boutique
-          </a>
-          <a href="#portants" className="rounded-full px-5 py-3 font-bold text-white/85 underline-offset-4 hover:underline">
-            Passer l’intro
-          </a>
+      {/* en-tête flottant au-dessus de la visite */}
+      <header className="fixed inset-x-0 top-0 z-50 px-4 pt-4 sm:px-8">
+        <div className="mx-auto flex max-w-6xl items-center justify-between">
+          <Link href="/" aria-label="Lapoopyy Store, accueil" className="rounded-2xl bg-white p-1.5 shadow-lg shadow-black/20">
+            <Image src={logo} alt="" className="h-10 w-auto sm:h-12" priority />
+          </Link>
+          <nav className="flex items-center gap-2 text-sm">
+            <Link href="#portants" className={`${glass} hidden sm:block`}>
+              Les portants
+            </Link>
+            <Suspense fallback={<span className={`${glass} invisible`}>Se connecter</span>}>
+              <AccountLink className={glass} />
+            </Suspense>
+          </nav>
         </div>
-      </Scene>
+      </header>
 
-      <Scene id="accueil" photo={accueil} alt="L’accueil de la boutique : mur en bois avec le logo Lapoopyy et le canapé" tone="jaune" reverse>
-        <h2 className="font-titre text-4xl font-extrabold sm:text-5xl">Bienvenue chez Lapoopyy</h2>
-        <p className="mt-4 max-w-md text-lg text-encre/80">
-          Des vêtements importés pour les filles et les garçons de 0 à 12 ans. La plupart de nos pièces existent
-          en un seul exemplaire : quand elles partent, elles ne reviennent pas.
-        </p>
-      </Scene>
+      <main className="flex-1">
+        <ImmersiveHome />
 
-      <Scene id="portants" photo={portant} alt="Un portant de la boutique : vêtements sur cintres devant le mur orange" tone="rose">
-        <h2 className="font-titre text-4xl font-extrabold sm:text-5xl">Les portants arrivent</h2>
-        <p className="mt-4 max-w-md text-lg text-encre/80">
-          Bientôt, touchez une pièce : elle quitte son cintre et rejoint un mannequin sur le podium, et vous la faites
-          tourner à 360°.
-        </p>
-        <ul className="mt-6 flex flex-wrap gap-2 text-sm font-bold">
-          <li className="rounded-full bg-white px-4 py-2">Environ 490 pièces</li>
-          <li className="rounded-full bg-white px-4 py-2">Paiement par mobile money</li>
-          <li className="rounded-full bg-white px-4 py-2">Retrait ou coursier</li>
-        </ul>
-      </Scene>
+        <section id="portants" className="relative bg-creme px-4 py-20 sm:py-28">
+          <div className="mx-auto max-w-6xl">
+            <p className="font-titre text-sm font-semibold uppercase tracking-[0.25em] text-rose-fonce">La boutique en ligne</p>
+            <h2 className="mt-3 max-w-2xl font-titre text-4xl font-bold leading-tight sm:text-6xl">
+              Les portants se remplissent
+            </h2>
+            <p className="mt-4 max-w-xl text-lg text-gris">
+              Environ 490 pièces importées, souvent uniques. Chacune aura sa photo sur cintre et sa vue à 360° sur le
+              mannequin.
+            </p>
+            <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {PORTANTS.map((p) => (
+                <li key={p.name} className={`group relative overflow-hidden rounded-[2rem] ${p.bg} p-6 pt-24`}>
+                  <span className={`absolute -right-6 -top-6 size-28 rounded-full ${p.accent} opacity-80 transition group-hover:scale-110`} />
+                  <span className="absolute left-6 top-6 h-1.5 w-16 rounded-full bg-encre/80" />
+                  <span className="absolute left-[3.2rem] top-[1.1rem] h-3 w-1 rounded-full bg-encre/80" />
+                  <p className="relative font-titre text-3xl font-bold">{p.name}</p>
+                  <p className="relative mt-1 font-semibold text-gris">{p.detail}</p>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-12 flex flex-wrap items-center gap-4">
+              <Link
+                href="/inscription"
+                className="rounded-full bg-jaune px-7 py-3.5 font-titre text-lg font-semibold text-encre shadow-md shadow-jaune/40 transition hover:brightness-95"
+              >
+                Créer mon compte
+              </Link>
+              <p className="text-gris">Pour être prêt le jour de l&apos;ouverture.</p>
+            </div>
+          </div>
+        </section>
+      </main>
+      <SiteFooter />
     </>
-  );
-}
-
-const TONES = {
-  dark: "bg-encre text-white",
-  jaune: "bg-jaune-pale text-encre",
-  rose: "bg-rose-pale text-encre",
-} as const;
-
-function Scene({
-  id,
-  photo,
-  alt,
-  tone,
-  reverse = false,
-  priority = false,
-  children,
-}: {
-  id: string;
-  photo: StaticImageData;
-  alt: string;
-  tone: keyof typeof TONES;
-  reverse?: boolean;
-  priority?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <section id={id} className={`relative scroll-mt-16 overflow-hidden ${TONES[tone]}`}>
-      <div
-        className={`mx-auto grid min-h-[calc(100svh-4rem)] max-w-6xl items-center gap-10 px-4 py-14 md:grid-cols-2 ${
-          reverse ? "md:[&>*:first-child]:order-2" : ""
-        }`}
-      >
-        <div>{children}</div>
-        <div className="relative mx-auto w-full max-w-sm">
-          <Image
-            src={photo}
-            alt={alt}
-            placeholder="blur"
-            priority={priority}
-            sizes="(min-width: 768px) 384px, 90vw"
-            className="aspect-[9/14] w-full rounded-[2rem] object-cover shadow-2xl shadow-black/25"
-          />
-        </div>
-      </div>
-    </section>
   );
 }

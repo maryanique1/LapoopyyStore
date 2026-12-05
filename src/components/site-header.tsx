@@ -27,14 +27,15 @@ export function SiteHeader() {
   );
 }
 
-async function AccountLink() {
+/** « Mon compte » ou « Se connecter » selon la session. À placer sous <Suspense>. */
+export async function AccountLink({ className = accountClass }: { className?: string }) {
   const loggedIn = await hasSession();
   return loggedIn ? (
-    <Link href="/compte" className={accountClass}>
+    <Link href="/compte" className={className}>
       Mon compte
     </Link>
   ) : (
-    <Link href="/connexion" className={accountClass}>
+    <Link href="/connexion" className={className}>
       Se connecter
     </Link>
   );
