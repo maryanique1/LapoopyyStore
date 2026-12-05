@@ -20,7 +20,7 @@ export default function AboutPage() {
             <p className="font-titre text-sm font-semibold uppercase tracking-[0.22em] text-ciel-fonce">À propos</p>
             <h1 className="mt-3 font-titre text-4xl font-bold leading-[1.05] text-encre sm:text-6xl">
               <span className="sr-only">Lapoopyy Store</span>
-              <span aria-hidden>
+              <span aria-hidden className="font-sans font-[1000]">
                 <LapoopyyWordmark /> Store
               </span>
             </h1>

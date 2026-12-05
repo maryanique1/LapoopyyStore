@@ -6,7 +6,7 @@ import { ArrowLeft, CheckCircle2, Circle, ExternalLink } from "lucide-react";
 import { PageSkeleton } from "@/components/dashboard/skeleton";
 import { ButtonLink, Card, PageHeader, Pill } from "@/components/dashboard/ui";
 import { requireAdmin } from "@/lib/auth/session";
-import { AUDIENCE_LABEL, PRODUCT_STATUS, type ProductStatus } from "@/lib/catalogue";
+import { AUDIENCE_LABEL, PRODUCT_STATUS, findCategory, type ProductStatus } from "@/lib/catalogue";
 import { formatFcfa } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { PhotoManager } from "../_components/photo-manager";
@@ -28,6 +28,7 @@ type Product = {
   description: string;
   hanger_image_path: string | null;
   status: ProductStatus;
+  categories: { slug: string } | null;
   product_variants: (VariantRow & { position: number })[];
   product_images: { id: string; kind: "detail" | "vue_360"; path: string; position: number }[];
 };
@@ -50,7 +51,7 @@ async function ArticleView({ params, searchParams }: Pick<PageProps<"/admin/piec
   const { data } = await supabase
     .from("products")
     .select(
-      "id, name, slug, audience, price, compare_at_price, brand, description, hanger_image_path, status, product_variants(id, reference, size, age_range, measurements, stock_qty, position), product_images(id, kind, path, position)",
+      "id, name, slug, audience, price, compare_at_price, brand, description, hanger_image_path, status, categories(slug), product_variants(id, reference, size, age_range, measurements, stock_qty, position), product_images(id, kind, path, position)",
     )
     .eq("id", id)
     .maybeSingle();
@@ -63,8 +64,10 @@ async function ArticleView({ params, searchParams }: Pick<PageProps<"/admin/piec
   const frames = images.filter((i) => i.kind === "vue_360");
   const stock = variants.reduce((a, v) => a + v.stock_qty, 0);
   const st = PRODUCT_STATUS[p.status];
+  const category = findCategory(p.categories?.slug);
 
   const checklist = [
+    { ok: Boolean(category), text: category ? `Catégorie : ${category.label}` : "Une catégorie" },
     { ok: p.price > 0, text: `Prix : ${p.price > 0 ? formatFcfa(p.price) : "à renseigner"}` },
     { ok: Boolean(p.description.trim()), text: "Une description" },
     { ok: stock > 0, text: stock > 0 ? `${stock} exemplaire${stock > 1 ? "s" : ""} en stock` : "Au moins un exemplaire en stock" },
@@ -84,7 +87,7 @@ async function ArticleView({ params, searchParams }: Pick<PageProps<"/admin/piec
         subtitle={
           <span className="flex flex-wrap items-center gap-2">
             <Pill tone={st.tone}>{st.label}</Pill>
-            <span>{[AUDIENCE_LABEL[p.audience], p.brand].filter(Boolean).join(" · ")}</span>
+            <span>{[category?.label, AUDIENCE_LABEL[p.audience], p.brand].filter(Boolean).join(" · ")}</span>
           </span>
         }
         actions={
@@ -114,7 +117,7 @@ async function ArticleView({ params, searchParams }: Pick<PageProps<"/admin/piec
             />
           </Card>
           <Card title="Informations">
-            <ProductForm product={p} />
+            <ProductForm product={{ ...p, category: category?.slug ?? "" }} />
           </Card>
         </div>
 

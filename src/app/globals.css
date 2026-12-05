@@ -27,8 +27,26 @@
   --color-ligne: #ece8e1;
   --color-creme: #fffcf6;
 
+  /* Teintes vives du logo (maquette de l'accueil, couleurs données par la boutique) : boutons, formes et titres. */
+  --color-jaune-vif: #f8cc00;
+  --color-rose-vif: #ff0080;
+  --color-ciel-vif: #009bf5;
+  --color-vert-vif: #53c900;
+  --color-marine: #101a3d;
+
   --font-titre: var(--font-fredoka), system-ui, sans-serif;
   --font-sans: var(--font-nunito), system-ui, sans-serif;
+
+  /* Arrivée sur l'accueil : la façade recule depuis la porte. */
+  --animate-recul: recul 2.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+  @keyframes recul {
+    from {
+      transform: scale(1.5);
+    }
+    to {
+      transform: scale(1);
+    }
+  }
 }
 
 html {

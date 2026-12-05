@@ -6,8 +6,16 @@ import { logAdmin } from "@/lib/admin-log";
 import { GENERIC_ERROR } from "@/lib/auth/errors";
 import type { FormState } from "@/lib/auth/form-state";
 import { getCurrentUser, isAdminRole, type CurrentUser } from "@/lib/auth/session";
-import { AUDIENCES, randomCode, slugify, type ProductStatus } from "@/lib/catalogue";
+import { AUDIENCES, findCategory, randomCode, slugify, type ProductStatus } from "@/lib/catalogue";
 import { createClient } from "@/lib/supabase/server";
+
+type Supabase = Awaited<ReturnType<typeof createClient>>;
+
+/** Identifiant en base d'une catégorie du site (par son adresse). */
+async function categoryId(supabase: Supabase, slug: string) {
+  const { data } = await supabase.from("categories").select("id").eq("slug", slug).maybeSingle();
+  return (data?.id as string | undefined) ?? null;
+}
 
 // Articles et exemplaires : réservés à l'équipe (admin et super admin).
 // Chaque action revérifie le rôle ; la base applique les mêmes règles (RLS).
@@ -39,6 +47,7 @@ function variantReference() {
 
 type ProductFields = {
   name: string;
+  category: string;
   audience: string;
   price: number;
   compare_at_price: number | null;
@@ -49,6 +58,7 @@ type ProductFields = {
 function readProduct(formData: FormData): { fields?: ProductFields; fieldErrors: Record<string, string>; values: Record<string, string> } {
   const values: Record<string, string> = {
     name: text(formData, "name"),
+    category: text(formData, "category"),
     audience: text(formData, "audience"),
     price: text(formData, "price"),
     compare_at_price: text(formData, "compare_at_price"),
@@ -58,6 +68,7 @@ function readProduct(formData: FormData): { fields?: ProductFields; fieldErrors:
   const fieldErrors: Record<string, string> = {};
   if (values.name.length < 2) fieldErrors.name = "Donnez un nom à l'article.";
   else if (values.name.length > 120) fieldErrors.name = "Nom trop long (120 caractères au plus).";
+  if (!findCategory(values.category)) fieldErrors.category = "Choisissez la catégorie de l'article.";
   if (!AUDIENCES.some((a) => a.value === values.audience)) fieldErrors.audience = "Choisissez fille, garçon ou mixte.";
   const price = amount(values.price);
   if (price === null || Number.isNaN(price) || price <= 0) fieldErrors.price = "Prix en FCFA, en chiffres. Exemple : 12500.";
@@ -72,6 +83,7 @@ function readProduct(formData: FormData): { fields?: ProductFields; fieldErrors:
     values,
     fields: {
       name: values.name,
+      category: values.category,
       audience: values.audience,
       price: price as number,
       compare_at_price: compare,
@@ -119,10 +131,17 @@ export async function createProduct(_prev: FormState, formData: FormData): Promi
   if (!fields || Object.keys(fieldErrors).length) return { fieldErrors, values };
 
   const supabase = await createClient();
+  const { category, ...data0 } = fields;
+  const category_id = await categoryId(supabase, category);
+  if (!category_id) return { error: GENERIC_ERROR, values };
   let productId = "";
   for (let attempt = 0; attempt < 3 && !productId; attempt++) {
     const slug = `${slugify(fields.name) || "article"}-${randomCode(4).toLowerCase()}`;
-    const { data, error } = await supabase.from("products").insert({ ...fields, slug, status: "brouillon" }).select("id").single();
+    const { data, error } = await supabase
+      .from("products")
+      .insert({ ...data0, category_id, slug, status: "brouillon" })
+      .select("id")
+      .single();
     if (data) productId = data.id;
     else if (error?.code !== "23505") {
       console.error("[articles] création :", error?.message);
@@ -151,7 +170,10 @@ export async function updateProduct(_prev: FormState, formData: FormData): Promi
   const { fields, fieldErrors, values } = readProduct(formData);
   if (!fields) return { fieldErrors, values };
   const supabase = await createClient();
-  const { error } = await supabase.from("products").update(fields).eq("id", id);
+  const { category, ...changes } = fields;
+  const category_id = await categoryId(supabase, category);
+  if (!category_id) return { error: GENERIC_ERROR, values };
+  const { error } = await supabase.from("products").update({ ...changes, category_id }).eq("id", id);
   if (error) {
     console.error("[articles] modification :", error.message);
     return { error: GENERIC_ERROR, values };
@@ -163,7 +185,7 @@ export async function updateProduct(_prev: FormState, formData: FormData): Promi
 
 /**
  * Met en ligne, repasse en brouillon ou archive un article.
- * Mise en ligne : il faut un prix, une description, au moins un exemplaire en stock et au moins une photo.
+ * Mise en ligne : il faut une catégorie, un prix, une description, au moins un exemplaire en stock et au moins une photo.
  */
 export async function setProductStatus(_prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await staff();
@@ -176,11 +198,12 @@ export async function setProductStatus(_prev: FormState, formData: FormData): Pr
   if (status === "publiee") {
     const { data: p } = await supabase
       .from("products")
-      .select("price, description, hanger_image_path, product_variants(stock_qty), product_images(id)")
+      .select("price, description, category_id, hanger_image_path, product_variants(stock_qty), product_images(id)")
       .eq("id", id)
       .maybeSingle();
     if (!p) return { error: "Article introuvable." };
     const missing: string[] = [];
+    if (!p.category_id) missing.push("une catégorie");
     if (!(p.price > 0)) missing.push("un prix");
     if (!p.description?.trim()) missing.push("une description");
     if (!p.product_variants.some((v: { stock_qty: number }) => v.stock_qty > 0)) missing.push("un exemplaire en stock");

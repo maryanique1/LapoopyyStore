@@ -1,110 +1,71 @@
-import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
-import { MapPin, Phone } from "lucide-react";
-import { LapoopyyWordmark } from "@/components/lapoopyy-wordmark";
-import { MOBILE_MONEY_OPERATORS } from "@/lib/format";
+import { Phone } from "lucide-react";
+import { StoreWordmark } from "@/components/lapoopyy-wordmark";
+import { whatsappLink } from "@/lib/format";
 import { getShopInfo } from "@/lib/shop";
-import logo from "../../public/logo-lapoopyy.png";
 
-const COLUMNS = [
-  {
-    title: "La boutique",
-    links: [
-      { href: "/", label: "Accueil" },
-      { href: "/catalogue", label: "Catalogue" },
-      { href: "/a-propos", label: "À propos" },
-    ],
-  },
-  {
-    title: "Mon compte",
-    links: [
-      { href: "/inscription", label: "Créer un compte" },
-      { href: "/connexion", label: "Connexion" },
-      { href: "/compte/commandes", label: "Suivre mes commandes" },
-    ],
-  },
+const LINKS = [
+  { href: "/", label: "Accueil" },
+  { href: "/catalogue", label: "Nos produits" },
+  { href: "/a-propos", label: "À propos" },
+  { href: "/contact", label: "Contact" },
 ];
 
+// Année fixée à la construction de la page (pas d'horloge pendant le pré-rendu).
+const COPYRIGHT_YEAR = 2026;
+
+/** Pied de page (maquette) : le nom de la boutique, les liens, WhatsApp, le liseré aux quatre couleurs. */
 export function SiteFooter() {
   return (
-    <footer className="relative overflow-hidden bg-encre text-white/80">
-      <div className="flex h-1.5" aria-hidden>
-        <span className="flex-1 bg-jaune" />
-        <span className="flex-1 bg-ciel" />
-        <span className="flex-1 bg-rose" />
-        <span className="flex-1 bg-vert" />
-      </div>
-      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-10 px-4 py-14 sm:px-8 md:grid-cols-[1.4fr_1fr_1fr_1.2fr]">
-        <div>
-          <Link href="/" className="inline-block rounded-2xl bg-white p-2" aria-label="Lapoopyy Store, accueil">
-            <Image src={logo} alt="" className="h-14 w-auto" />
+    <footer>
+      <div className="bg-marine text-white">
+        <div className="mx-auto flex max-w-6xl flex-col items-center gap-7 px-4 py-9 sm:px-8 lg:flex-row lg:gap-0 lg:py-7">
+          <Link href="/" className="shrink-0 rounded-xl text-[17px]" aria-label="Lapoopyy Store, accueil">
+            <StoreWordmark light />
           </Link>
-          <p className="mt-4 max-w-xs text-[15px] leading-relaxed">
-            <LapoopyyWordmark className="text-lg" /> <span className="font-bold text-white">Store</span> : le prêt-à-porter
-            des enfants de 0 à 12 ans, au Bénin. Des pièces importées, souvent uniques.
-          </p>
-          <Suspense fallback={null}>
-            <ShopContact />
-          </Suspense>
-        </div>
-
-        {COLUMNS.map((c) => (
-          <nav key={c.title} aria-label={c.title}>
-            <p className="font-titre text-lg font-semibold text-white">{c.title}</p>
-            <ul className="mt-3 space-y-2 text-[15px]">
-              {c.links.map((l) => (
-                <li key={l.href}>
-                  <Link href={l.href} className="transition hover:text-jaune">
+          <nav aria-label="Pied de page" className="lg:ml-10 lg:border-l lg:border-white/25 lg:pl-8">
+            <ul className="flex flex-wrap items-center justify-center gap-y-2 text-sm font-semibold sm:text-[15px]">
+              {LINKS.map((l, i) => (
+                <li key={l.href} className={i > 0 ? "border-l border-white/25" : ""}>
+                  <Link href={l.href} className="px-2.5 py-1 text-white/90 transition hover:text-jaune-vif sm:px-4">
                     {l.label}
                   </Link>
                 </li>
               ))}
             </ul>
           </nav>
-        ))}
-
-        <div>
-          <p className="font-titre text-lg font-semibold text-white">Paiement et livraison</p>
-          <ul className="mt-3 flex flex-wrap gap-2">
-            {MOBILE_MONEY_OPERATORS.map((op) => (
-              <li key={op} className="rounded-full bg-white/10 px-3 py-1 text-sm font-bold text-white ring-1 ring-white/15">
-                {op}
-              </li>
-            ))}
-          </ul>
-          <p className="mt-3 text-[15px] leading-relaxed">Retrait en boutique ou livraison par coursier partenaire.</p>
+          <Suspense fallback={<span className="h-10 w-56 lg:ml-auto" aria-hidden />}>
+            <WhatsAppLink />
+          </Suspense>
         </div>
       </div>
-      <div className="border-t border-white/10">
-        <p className="mx-auto max-w-6xl px-4 py-5 text-sm text-white/60 sm:px-8">
-          © {COPYRIGHT_YEAR} Lapoopyy Store · Pièces vendues sans retour ni remboursement.
-        </p>
+      <div className="flex h-1.5" aria-hidden>
+        <span className="flex-1 bg-jaune-vif" />
+        <span className="flex-1 bg-ciel-vif" />
+        <span className="flex-1 bg-rose-vif" />
+        <span className="flex-1 bg-vert-vif" />
       </div>
+      <p className="bg-white px-4 py-4 text-center text-sm text-marine/80">© {COPYRIGHT_YEAR} Lapoopyy Store. Tous droits réservés.</p>
     </footer>
   );
 }
 
-// Année fixée à la construction de la page (pas d'horloge pendant le pré-rendu).
-const COPYRIGHT_YEAR = 2026;
-
-/** Adresse et numéro de la boutique (paramètres). À placer sous <Suspense>. */
-async function ShopContact() {
-  const { phone, phoneDisplay, address } = await getShopInfo();
+/** Le numéro WhatsApp de la boutique (paramètres). À placer sous <Suspense>. */
+async function WhatsAppLink() {
+  const { phone, phoneDisplay } = await getShopInfo();
   return (
-    <ul className="mt-5 space-y-2 text-[15px]">
-      {address && (
-        <li className="flex gap-2.5">
-          <MapPin className="mt-0.5 size-4 shrink-0 text-rose" aria-hidden />
-          {address}
-        </li>
-      )}
-      <li>
-        <a href={`tel:${phone}`} className="inline-flex items-center gap-2.5 font-bold text-white transition hover:text-jaune">
-          <Phone className="size-4 shrink-0 text-ciel" aria-hidden />
-          {phoneDisplay}
-        </a>
-      </li>
-    </ul>
+    <a
+      href={whatsappLink(phone, "Bonjour Lapoopyy Store !")}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="flex items-center gap-3 font-bold tabular-nums text-white transition hover:text-jaune-vif lg:ml-auto lg:border-l lg:border-white/25 lg:pl-8"
+      aria-label={`Écrire sur WhatsApp : ${phoneDisplay}`}
+    >
+      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#25d366] text-white">
+        <Phone className="size-5 fill-white" aria-hidden />
+      </span>
+      {phoneDisplay}
+    </a>
   );
 }

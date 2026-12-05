@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import type { Audience } from "@/lib/catalogue";
+import type { Audience, CategorySlug } from "@/lib/catalogue";
 import { createClient } from "@/lib/supabase/server";
 
 // Lecture du catalogue public : uniquement les articles en ligne (la base l'impose aussi, RLS).
@@ -44,11 +44,14 @@ export function stockOf(p: Pick<CatalogueProduct, "variants">) {
   return p.variants.reduce((a, v) => a + v.stock_qty, 0);
 }
 
-/** Articles en ligne, filtrés par public (fille / garçon : les articles mixtes vont aux deux) et recherche. */
-export async function getCatalogue(filters: { pour?: Audience | null; q?: string; limit?: number } = {}) {
+/** Articles en ligne, filtrés par catégorie (son adresse : « filles »…) et recherche. */
+export async function getCatalogue(filters: { categorie?: CategorySlug | null; q?: string; limit?: number } = {}) {
   const supabase = await createClient();
-  let query = supabase.from("products").select(SELECT).eq("status", "publiee");
-  if (filters.pour === "fille" || filters.pour === "garcon") query = query.in("audience", [filters.pour, "mixte"]);
+  let query = supabase
+    .from("products")
+    .select(filters.categorie ? `${SELECT}, categories!inner(slug)` : SELECT)
+    .eq("status", "publiee");
+  if (filters.categorie) query = query.eq("categories.slug", filters.categorie);
   const q = filters.q?.trim().replace(/[%_,()\\]/g, " ").slice(0, 60);
   if (q) query = query.or(`name.ilike.%${q}%,brand.ilike.%${q}%,description.ilike.%${q}%`);
   const { data, error } = await query.order("created_at", { ascending: false }).limit(filters.limit ?? 600);

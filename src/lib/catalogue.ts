@@ -19,6 +19,22 @@ export const AUDIENCES: { value: Audience; label: string }[] = [
 ];
 export const AUDIENCE_LABEL: Record<string, string> = Object.fromEntries(AUDIENCES.map((a) => [a.value, a.label]));
 
+/**
+ * Les quatre catégories du site : tuiles de l'accueil, filtres du catalogue, choix dans le back-office.
+ * La base garde les mêmes lignes (table `categories`), retrouvées par leur adresse (`slug`).
+ */
+export const CATEGORIES = [
+  { slug: "bebes", label: "Bébés", ages: "0 – 2 ans" },
+  { slug: "filles", label: "Filles", ages: "2 – 12 ans" },
+  { slug: "garcons", label: "Garçons", ages: "2 – 12 ans" },
+  { slug: "chaussures-accessoires", label: "Chaussures & Accessoires", ages: null },
+] as const;
+export type CategorySlug = (typeof CATEGORIES)[number]["slug"];
+
+export function findCategory(slug: string | null | undefined) {
+  return CATEGORIES.find((c) => c.slug === slug) ?? null;
+}
+
 /** Espace de stockage public des photos des pièces. */
 export const PRODUCTS_BUCKET = "products";
 
