@@ -9,6 +9,7 @@
     "lint": "eslint",
     "test:db": "node supabase/tests/db.test.mjs",
     "db:migrate": "node scripts/db-migrate.mjs",
+    "emails:auth": "node scripts/emails-auth.mjs",
     "admin:super": "node scripts/create-super-admin.mjs"
   },
   "dependencies": {
