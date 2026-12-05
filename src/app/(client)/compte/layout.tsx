@@ -1,17 +1,17 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { LayoutDashboard, ShieldCheck, ShoppingBag, Store, UserRound } from "lucide-react";
+import { LayoutDashboard, ShoppingBag, Store, UserRound } from "lucide-react";
 import { NavLink } from "@/components/dashboard/nav";
 import { DashboardShell, NavSection } from "@/components/dashboard/shell";
 import { UserChip, UserChipSkeleton } from "@/components/dashboard/user-chip";
-import { getCurrentUser, isAdminRole } from "@/lib/auth/session";
 
 export const metadata: Metadata = {
   title: { default: "Mon espace", template: "%s · Lapoopyy Store" },
   robots: { index: false, follow: false },
 };
 
-// Espace client : chaque page vérifie la session (requireUser) ; la base ne renvoie que ses propres données (RLS).
+// Espace client, réservé aux clients : chaque page appelle requireClient (l'équipe est renvoyée au back-office) ;
+// la base ne renvoie que ses propres données (RLS).
 export default function ClientLayout({ children }: LayoutProps<"/compte">) {
   return (
     <DashboardShell homeHref="/compte" space="Mon espace" nav={<ClientNav />} topbar={<ClientTopbar />}>
@@ -34,28 +34,12 @@ function ClientNav() {
           Mon profil
         </NavLink>
       </NavSection>
-      <Suspense fallback={null}>
-        <StaffLink />
-      </Suspense>
       <NavSection label="Boutique">
         <NavLink href="/" exact icon={<Store />}>
           Visiter la boutique
         </NavLink>
       </NavSection>
     </>
-  );
-}
-
-/** Lien vers le back-office, pour l'équipe seulement. */
-async function StaffLink() {
-  const user = await getCurrentUser();
-  if (!user || !isAdminRole(user.role)) return null;
-  return (
-    <NavSection label="Équipe">
-      <NavLink href="/admin" icon={<ShieldCheck />}>
-        Back-office
-      </NavLink>
-    </NavSection>
   );
 }
 

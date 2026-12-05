@@ -4,19 +4,24 @@ import { HeroIntro } from "@/components/home/hero-intro";
 import { FinalCta, HowToOrder, Portants, Promises, Spin360, VisitShop, VisitShopSkeleton } from "@/components/home/sections";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
-import { hasSession } from "@/lib/auth/session";
+import { getCurrentUser, isAdminRole } from "@/lib/auth/session";
 
 const primary =
   "inline-flex items-center rounded-full bg-jaune px-6 py-3.5 font-extrabold text-encre shadow-lg shadow-black/15 transition hover:brightness-95";
 const glass =
   "inline-flex items-center rounded-full bg-white/15 px-6 py-3.5 font-extrabold text-white ring-1 ring-white/50 backdrop-blur-md transition hover:bg-white/25";
 
-/** « Créer mon compte » pour un visiteur, « Mon espace » pour un client connecté. À placer sous <Suspense>. */
+/** « Créer mon compte » pour un visiteur, « Mon espace » pour un client, « Back-office » pour l'équipe. À placer sous <Suspense>. */
 async function AccountCta({ className }: { className: string }) {
-  const loggedIn = await hasSession();
+  const user = await getCurrentUser();
+  const [href, label] = !user
+    ? ["/inscription", "Créer mon compte"]
+    : isAdminRole(user.role)
+      ? ["/admin", "Back-office"]
+      : ["/compte", "Mon espace"];
   return (
-    <Link href={loggedIn ? "/compte" : "/inscription"} className={className}>
-      {loggedIn ? "Mon espace" : "Créer mon compte"}
+    <Link href={href} className={className}>
+      {label}
     </Link>
   );
 }

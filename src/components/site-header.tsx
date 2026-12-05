@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
-import { hasSession } from "@/lib/auth/session";
+import { getCurrentUser, isAdminRole } from "@/lib/auth/session";
 import logo from "../../public/logo-lapoopyy.png";
 import { MobileMenu } from "./mobile-menu";
 
@@ -47,16 +47,23 @@ export function SiteHeader({ overlay = false }: { overlay?: boolean }) {
   );
 }
 
-/** « Mon compte » ou « Se connecter » selon la session. À placer sous <Suspense>. */
+/**
+ * « Se connecter » pour un visiteur, « Mon compte » pour un client, « Back-office » pour l'équipe
+ * (qui n'a pas d'espace client). À placer sous <Suspense>.
+ */
 export async function AccountLink({ className = accountClass }: { className?: string }) {
-  const loggedIn = await hasSession();
-  return loggedIn ? (
-    <Link href="/compte" className={className}>
-      Mon compte
-    </Link>
-  ) : (
-    <Link href="/connexion" className={className}>
-      Se connecter
+  const user = await getCurrentUser();
+  if (!user) {
+    return (
+      <Link href="/connexion" className={className}>
+        Se connecter
+      </Link>
+    );
+  }
+  const staff = isAdminRole(user.role);
+  return (
+    <Link href={staff ? "/admin" : "/compte"} className={className}>
+      {staff ? "Back-office" : "Mon compte"}
     </Link>
   );
 }

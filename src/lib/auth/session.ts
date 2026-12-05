@@ -73,6 +73,21 @@ export async function requireUser(suite: string): Promise<CurrentUser> {
   return user;
 }
 
+/** L'espace d'un compte : le back-office pour l'équipe, l'espace client pour les clients. */
+export function homeOf(role: Role) {
+  return isAdminRole(role) ? "/admin" : "/compte";
+}
+
+/**
+ * Réservé aux clients. L'équipe n'a que le back-office (pas de panier ni de commandes) :
+ * un admin qui veut acheter crée un compte client avec une autre adresse email.
+ */
+export async function requireClient(suite: string): Promise<CurrentUser> {
+  const user = await requireUser(suite);
+  if (isAdminRole(user.role)) redirect("/admin");
+  return user;
+}
+
 /** Réservé aux admins et au super admin ; un client est renvoyé vers son espace. */
 export async function requireAdmin(suite = "/admin"): Promise<CurrentUser> {
   const user = await requireUser(suite);

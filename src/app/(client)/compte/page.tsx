@@ -19,7 +19,7 @@ import {
 import { FormMessage } from "@/components/forms";
 import { PageSkeleton } from "@/components/dashboard/skeleton";
 import { ButtonLink, Card, CardLink, EmptyState, KpiTile, PageHeader, StatusBadge } from "@/components/dashboard/ui";
-import { requireUser } from "@/lib/auth/session";
+import { requireClient } from "@/lib/auth/session";
 import { formatDate, formatFcfa, formatMonthYear, formatNumber, whatsappLink, type OrderStatus } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 
@@ -53,7 +53,7 @@ export default function AccountHomePage({ searchParams }: PageProps<"/compte">) 
 }
 
 async function AccountHome({ searchParams }: Pick<PageProps<"/compte">, "searchParams">) {
-  const user = await requireUser("/compte");
+  const user = await requireClient("/compte");
   const params = await searchParams;
   const supabase = await createClient();
 

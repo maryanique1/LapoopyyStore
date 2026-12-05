@@ -348,6 +348,19 @@ await as("anon", async () => {
     db.query("select public.client_dashboard()"),
   );
 });
+
+// --- L'équipe n'a que le back-office -------------------------------------------------
+for (const who of ["admin", "superAdmin"]) {
+  await as(ids[who], async () => {
+    await expectError(`${who} : pas de tableau client`, "RESERVE_CLIENT", () => db.query("select public.client_dashboard()"));
+    await expectError(`${who} : pas de panier`, "RESERVE_CLIENT", () => db.query("select public.add_to_cart($1)", [v2]));
+    await expectError(`${who} : pas de commande`, "RESERVE_CLIENT", () =>
+      db.query("select public.create_order($1, 'etre_contacte', 'retrait', null, 'Équipe', '+22900000009', true)", [
+        JSON.stringify([{ variant_id: v2, quantity: 1 }]),
+      ]),
+    );
+  });
+}
 await as(ids.admin, async () => {
   const d = (await one("select public.admin_dashboard() d")).d;
   check("tableau admin : commandes par statut", Object.values(d.orders_by_status).reduce((a, b) => a + b, 0) === d.orders_total);

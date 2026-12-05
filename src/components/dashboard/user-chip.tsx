@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getCurrentUser, ROLE_LABEL } from "@/lib/auth/session";
+import { getCurrentUser, homeOf, ROLE_LABEL } from "@/lib/auth/session";
 import { Avatar } from "./ui";
 
 /** Compte connecté en haut à droite : initiale, nom, rôle. À placer sous <Suspense>. */
@@ -9,7 +9,7 @@ export async function UserChip() {
   const name = user.fullName || user.email;
   return (
     <Link
-      href="/compte/profil"
+      href={`${homeOf(user.role)}/profil`}
       className="flex items-center gap-3 rounded-2xl p-1 transition hover:bg-white md:bg-white md:pr-4 md:ring-1 md:ring-ligne"
       title="Mon profil"
     >

@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { Info, Package, ShoppingBag, Store, Truck } from "lucide-react";
 import { PageSkeleton } from "@/components/dashboard/skeleton";
 import { ButtonLink, Card, EmptyState, PageHeader, StatusBadge } from "@/components/dashboard/ui";
-import { requireUser } from "@/lib/auth/session";
+import { requireClient } from "@/lib/auth/session";
 import { DELIVERY_LABEL, formatDateTime, formatFcfa, type OrderStatus } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 
@@ -40,7 +40,7 @@ export default function MyOrdersPage() {
 }
 
 async function MyOrders() {
-  const user = await requireUser("/compte/commandes");
+  const user = await requireClient("/compte/commandes");
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("orders")

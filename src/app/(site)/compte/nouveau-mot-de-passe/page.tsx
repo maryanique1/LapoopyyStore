@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AuthCard, FormSkeleton } from "@/components/auth-card";
-import { getCurrentUser } from "@/lib/auth/session";
+import { getCurrentUser, homeOf, isAdminRole } from "@/lib/auth/session";
 import { NewPasswordForm } from "./new-password-form";
 
 export const metadata: Metadata = { title: "Nouveau mot de passe", robots: { index: false } };
@@ -35,8 +35,8 @@ async function NewPasswordLoader({ searchParams }: Pick<PageProps<"/compte/nouve
       <NewPasswordForm email={user.email} />
       {!first && (
         <p className="text-center text-sm">
-          <Link href="/compte" className="font-bold text-ciel-fonce underline-offset-4 hover:underline">
-            Retour à mon compte
+          <Link href={homeOf(user.role)} className="font-bold text-ciel-fonce underline-offset-4 hover:underline">
+            {isAdminRole(user.role) ? "Retour au back-office" : "Retour à mon compte"}
           </Link>
         </p>
       )}
