@@ -29,6 +29,7 @@ const ACTION: Record<string, { label: string; tone: Tone }> = {
   piece_publiee: { label: "Article mis en ligne", tone: "vert" },
   piece_brouillon: { label: "Article retiré du site", tone: "jaune" },
   piece_archivee: { label: "Article archivé", tone: "neutre" },
+  piece_supprimee: { label: "Article supprimé", tone: "rose" },
   exemplaire_ajoute: { label: "Exemplaire ajouté", tone: "ciel" },
   exemplaire_supprime: { label: "Exemplaire supprimé", tone: "rose" },
 };

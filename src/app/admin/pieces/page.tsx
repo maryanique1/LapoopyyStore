@@ -8,8 +8,12 @@ import { requireAdmin } from "@/lib/auth/session";
 import { AUDIENCE_LABEL, PRODUCT_STATUS, photoMiniUrl, type ProductStatus } from "@/lib/catalogue";
 import { formatDate, formatFcfa, formatNumber } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
+import { DeleteSelection, SelectAll } from "./_components/delete-products";
 
 export const metadata: Metadata = { title: "Articles" };
+
+/** Formulaire de suppression : les cases du tableau s'y rattachent par l'attribut `form`. */
+const SELECTION = "suppression-articles";
 
 type ProductRow = {
   id: string;
@@ -75,7 +79,16 @@ async function ArticlesView({ searchParams }: Pick<PageProps<"/admin/pieces">, "
       />
 
       <div>
-        <Card title="Catalogue" subtitle="Les derniers modifiés en premier ; un clic ouvre la fiche de l'article">
+        {params.supprime === "1" && (
+          <p role="status" className="mb-6 rounded-2xl bg-vert-pale px-5 py-4 font-semibold text-vert-fonce">
+            Article supprimé.
+          </p>
+        )}
+        <Card
+          title="Catalogue"
+          subtitle="Les derniers modifiés en premier ; un clic ouvre la fiche de l'article, les cases servent à supprimer"
+          action={<DeleteSelection formId={SELECTION} />}
+        >
           <nav aria-label="Filtrer les articles" className="-mt-1 mb-4 flex gap-2 overflow-x-auto pb-1">
             {FILTERS.map((f) => {
               const active = f.value === filter;
@@ -110,7 +123,7 @@ async function ArticlesView({ searchParams }: Pick<PageProps<"/admin/pieces">, "
               )}
             </EmptyState>
           ) : (
-            <Table head={["Article", "Prix", "Exemplaires", "Statut", "Modifié"]} caption="Articles">
+            <Table head={[<SelectAll key="tout" formId={SELECTION} />, "Article", "Prix", "Exemplaires", "Statut", "Modifié"]} caption="Articles">
               {products.map((p) => {
                 const stock = p.product_variants.reduce((a, v) => a + v.stock_qty, 0);
                 const sizes = p.product_variants.map((v) => v.size || v.age_range).filter(Boolean);
@@ -120,6 +133,16 @@ async function ArticlesView({ searchParams }: Pick<PageProps<"/admin/pieces">, "
                   [...p.product_images].sort((a, b) => (a.kind === b.kind ? a.position - b.position : a.kind === "detail" ? -1 : 1))[0]?.path;
                 return (
                   <tr key={p.id} className="relative hover:bg-creme/60">
+                    <td className={`${td} relative z-10 w-px`}>
+                      <input
+                        type="checkbox"
+                        name="id"
+                        value={p.id}
+                        form={SELECTION}
+                        aria-label={`Cocher « ${p.name} »`}
+                        className="size-4 cursor-pointer accent-rose-fonce"
+                      />
+                    </td>
                     <td className={td}>
                       <div className="flex items-center gap-3">
                         <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-xl bg-creme ring-1 ring-ligne">

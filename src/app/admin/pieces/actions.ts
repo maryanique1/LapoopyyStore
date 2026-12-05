@@ -6,7 +6,7 @@ import { logAdmin } from "@/lib/admin-log";
 import { GENERIC_ERROR } from "@/lib/auth/errors";
 import type { FormState } from "@/lib/auth/form-state";
 import { getCurrentUser, isAdminRole, type CurrentUser } from "@/lib/auth/session";
-import { AUDIENCES, findCategory, randomCode, slugify, type ProductStatus } from "@/lib/catalogue";
+import { AUDIENCES, findCategory, miniPath, PRODUCTS_BUCKET, randomCode, slugify, type ProductStatus } from "@/lib/catalogue";
 import { createClient } from "@/lib/supabase/server";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
@@ -219,6 +219,61 @@ export async function setProductStatus(_prev: FormState, formData: FormData): Pr
   return {
     success: { publiee: "L'article est en ligne.", brouillon: "L'article est repassé en brouillon.", archivee: "Article archivé." }[status],
   };
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Commandes pas encore terminées : leurs articles ne peuvent pas être supprimés. */
+const ORDERS_IN_PROGRESS = ["a_contacter", "paiement_a_verifier", "payee", "prete", "en_livraison"];
+
+/**
+ * Supprime définitivement un ou plusieurs articles (champ `id`, répété) : exemplaires, photos (base et fichiers),
+ * mouvements de stock, paniers. Les commandes passées gardent leur copie (nom, référence, taille, prix).
+ * Un article présent dans une commande en cours est gardé. Depuis la fiche (`depuis=fiche`), retour à la liste.
+ */
+export async function deleteProducts(_prev: FormState, formData: FormData): Promise<FormState> {
+  const actor = await staff();
+  if (!actor) return { error: NOT_ALLOWED };
+  const ids = [...new Set(formData.getAll("id").map(String))].filter((id) => UUID_RE.test(id));
+  if (ids.length === 0) return { error: "Cochez au moins un article." };
+  const supabase = await createClient();
+
+  const [{ data: products, error }, { data: busy, error: busyError }] = await Promise.all([
+    supabase.from("products").select("id, name, hanger_image_path, product_images(path)").in("id", ids),
+    supabase.from("order_items").select("product_id, orders!inner(status)").in("product_id", ids).in("orders.status", ORDERS_IN_PROGRESS),
+  ]);
+  if (error || busyError || !products) {
+    console.error("[articles] suppression :", (error ?? busyError)?.message);
+    return { error: GENERIC_ERROR };
+  }
+  const blocked = new Set((busy ?? []).map((r) => r.product_id as string));
+  const kept = products.filter((p) => blocked.has(p.id));
+  const doomed = products.filter((p) => !blocked.has(p.id));
+
+  if (doomed.length) {
+    const { error: dError } = await supabase.from("products").delete().in("id", doomed.map((p) => p.id));
+    if (dError) {
+      console.error("[articles] suppression :", dError.message);
+      return { error: GENERIC_ERROR };
+    }
+    // Les fichiers des photos (grande et miniature) : une erreur ici ne fait que laisser des fichiers orphelins.
+    const files = doomed.flatMap((p) => [p.hanger_image_path, ...p.product_images.map((i: { path: string }) => i.path)].filter((x): x is string => Boolean(x)));
+    if (files.length) {
+      const { error: sError } = await supabase.storage.from(PRODUCTS_BUCKET).remove(files.flatMap((f) => [f, miniPath(f)]));
+      if (sError) console.error("[articles] fichiers des photos :", sError.message);
+    }
+    await Promise.all(doomed.map((p) => logAdmin(actor, "piece_supprimee", "product", p.id, { nom: p.name })));
+  }
+
+  const keptText = kept.length
+    ? `${kept.length > 1 ? "Ces articles sont" : "Cet article est"} dans une commande en cours, ${kept.length > 1 ? "ils sont gardés" : "il est gardé"} : ${kept
+        .map((p) => `« ${p.name} »`)
+        .join(", ")}. Archivez-${kept.length > 1 ? "les" : "le"} plutôt.`
+    : "";
+  if (doomed.length === 0) return { error: keptText || "Article introuvable." };
+  if (formData.get("depuis") === "fiche") redirect("/admin/pieces?supprime=1");
+  refresh();
+  const done = doomed.length > 1 ? `${doomed.length} articles supprimés.` : "Article supprimé.";
+  return keptText ? { error: `${done} ${keptText}` } : { success: done };
 }
 
 // --- Exemplaires -----------------------------------------------------------------------------------

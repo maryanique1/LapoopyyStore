@@ -7,7 +7,6 @@ import { COLLECTIONS, CollectionHero, type CollectionKey } from "@/components/ca
 import { FiltersPanel } from "@/components/catalogue/filters-panel";
 import { FiltersToggle, SortSelect } from "@/components/catalogue/filters-toggle";
 import { ProductCard } from "@/components/catalogue/product-card";
-import { Reassurance } from "@/components/catalogue/reassurance";
 import { BodyOnHanger, DressOnHanger, Shoes, TeeOnHanger } from "@/components/home/illustrations";
 import { AccountBanner } from "@/components/home/sections";
 import { findCategory } from "@/lib/catalogue";
@@ -162,12 +161,6 @@ async function Catalogue({ searchParams }: Pick<PageProps<"/catalogue">, "search
               </div>
             </div>
           )}
-
-          <div className="mt-14">
-            <Suspense fallback={null}>
-              <Reassurance />
-            </Suspense>
-          </div>
         </div>
       </section>
 

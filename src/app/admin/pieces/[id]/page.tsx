@@ -9,6 +9,7 @@ import { requireAdmin } from "@/lib/auth/session";
 import { AUDIENCE_LABEL, PRODUCT_STATUS, findCategory, type ProductStatus } from "@/lib/catalogue";
 import { formatFcfa } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
+import { DeleteProductButton } from "../_components/delete-products";
 import { PhotoManager } from "../_components/photo-manager";
 import { ProductForm } from "../_components/product-form";
 import { StatusButtons, VariantsManager, type VariantRow } from "../_components/variants-manager";
@@ -135,6 +136,9 @@ async function ArticleView({ params, searchParams }: Pick<PageProps<"/admin/piec
               ))}
             </ul>
             <StatusButtons productId={p.id} status={p.status} />
+            <div className="mt-5 border-t border-ligne pt-5">
+              <DeleteProductButton productId={p.id} name={p.name} />
+            </div>
           </Card>
           <Card title="Exemplaires" subtitle="Une carte par taille ; le stock baisse tout seul à chaque vente">
             <VariantsManager productId={p.id} variants={variants} />
