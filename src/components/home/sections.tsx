@@ -4,14 +4,9 @@ import Link from "next/link";
 import { Suspense } from "react";
 import {
   Crown,
-  MapPin,
-  MessageCircle,
   Package,
-  Phone,
   ShoppingBag,
   ShoppingCart,
-  Store,
-  Truck,
   User,
   Wallet,
 } from "lucide-react";
@@ -19,10 +14,7 @@ import { CATEGORY_ITEMS } from "@/components/category-visuals";
 import { ProductCard } from "@/components/catalogue/product-card";
 import { getCurrentUser, isAdminRole } from "@/lib/auth/session";
 import { getCatalogue, stockOf } from "@/lib/catalogue-data";
-import { whatsappLink } from "@/lib/format";
-import { getShopInfo } from "@/lib/shop";
 import telephone from "../../../public/accueil/cta-telephone.webp";
-import facade from "../../../public/boutique/facade-jour.webp";
 import { HowToOrderFilm } from "./how-to-order-film";
 import { BodyOnHanger, DressOnHanger, Shoes, TeeOnHanger } from "./illustrations";
 
@@ -286,72 +278,4 @@ function BannerCopy({ kind, placeholder = false }: { kind: keyof typeof BANNER; 
       </div>
     </div>
   );
-}
-
-// --- La boutique (pages À propos et Contact) -------------------------------------------------------------
-
-/** Adresse et numéro de la boutique : réglés par le super admin dans le back-office. À placer sous <Suspense>. */
-export async function VisitShop() {
-  const { phone, phoneDisplay, address } = await getShopInfo();
-
-  return (
-    <section id="boutique" className="scroll-mt-20 bg-creme px-4 py-20 sm:px-8 sm:py-28">
-      <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-10 md:grid-cols-[1.1fr_1fr]">
-        {/* Cadrage sur la vitrine : zone de 430 × 344 px de l'image (x 355 → 785, y 226 → 570). */}
-        <div className="relative aspect-5/4 overflow-hidden rounded-4xl shadow-2xl shadow-black/10 ring-1 ring-ligne">
-          <Image
-            src={facade}
-            alt="La vitrine de la boutique Lapoopyy Store et ses mannequins enfants"
-            sizes="1280px"
-            className="absolute -left-[82.6%] -top-[65.7%] h-auto w-[297.7%] max-w-none"
-          />
-          <span className="absolute bottom-4 left-4 inline-flex items-center gap-2 rounded-full bg-white/90 px-4 py-2 text-sm font-extrabold text-encre backdrop-blur">
-            <Store className="size-4" aria-hidden />
-            La boutique Lapoopyy Store
-          </span>
-        </div>
-        <div>
-          <Eyebrow tone="text-vert-fonce">Nous rendre visite</Eyebrow>
-          <h2 className="mt-3 font-titre text-4xl font-bold leading-[1.05] text-encre sm:text-5xl">La boutique vous attend</h2>
-          <p className="mt-4 text-lg text-gris">Retirez vos commandes sur place, ou venez voir les nouveautés en boutique.</p>
-          <dl className="mt-6 space-y-3">
-            {address && (
-              <div className="flex gap-3 rounded-2xl bg-white p-4 ring-1 ring-ligne">
-                <dt className="sr-only">Adresse</dt>
-                <MapPin className="mt-0.5 size-5 shrink-0 text-vert-fonce" aria-hidden />
-                <dd className="font-semibold text-encre">{address}</dd>
-              </div>
-            )}
-            <div className="flex gap-3 rounded-2xl bg-white p-4 ring-1 ring-ligne">
-              <dt className="sr-only">Livraison</dt>
-              <Truck className="mt-0.5 size-5 shrink-0 text-vert-fonce" aria-hidden />
-              <dd className="font-semibold text-encre">Retrait en boutique, ou livraison par coursier partenaire</dd>
-            </div>
-          </dl>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <a
-              href={whatsappLink(phone, "Bonjour Lapoopyy Store !")}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-full bg-vert-fonce px-6 py-3.5 font-extrabold text-white shadow-md transition hover:brightness-110"
-            >
-              <MessageCircle className="size-5" aria-hidden />
-              Écrire sur WhatsApp
-            </a>
-            <a
-              href={`tel:${phone}`}
-              className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-3.5 font-extrabold text-encre ring-1 ring-ligne transition hover:ring-ciel"
-            >
-              <Phone className="size-5 text-ciel-fonce" aria-hidden />
-              {phoneDisplay}
-            </a>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-export function VisitShopSkeleton() {
-  return <div id="boutique" className="h-[36rem] bg-creme" aria-hidden />;
 }

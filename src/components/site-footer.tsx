@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Phone } from "lucide-react";
 import { StoreWordmark } from "@/components/lapoopyy-wordmark";
+import { SOCIAL_LINKS, SocialButton } from "@/components/social-links";
 import { whatsappLink } from "@/lib/format";
 import { getShopInfo } from "@/lib/shop";
 
@@ -15,7 +16,7 @@ const LINKS = [
 // Année fixée à la construction de la page (pas d'horloge pendant le pré-rendu).
 const COPYRIGHT_YEAR = 2026;
 
-/** Pied de page (maquette) : le nom de la boutique, les liens, WhatsApp, le liseré aux quatre couleurs. */
+/** Pied de page (maquette) : le nom de la boutique, les liens, WhatsApp, les réseaux, le liseré aux quatre couleurs. */
 export function SiteFooter() {
   return (
     <footer>
@@ -24,11 +25,11 @@ export function SiteFooter() {
           <Link href="/" className="shrink-0 rounded-xl text-[17px]" aria-label="Lapoopyy Store, accueil">
             <StoreWordmark light />
           </Link>
-          <nav aria-label="Pied de page" className="lg:ml-10 lg:border-l lg:border-white/25 lg:pl-8">
-            <ul className="flex flex-wrap items-center justify-center gap-y-2 text-sm font-semibold sm:text-[15px]">
+          <nav aria-label="Pied de page" className="lg:ml-6 lg:border-l lg:border-white/25 lg:pl-4 xl:ml-10 xl:pl-8">
+            <ul className="flex flex-wrap items-center justify-center gap-y-2 text-sm font-semibold sm:text-[15px] lg:flex-nowrap">
               {LINKS.map((l, i) => (
                 <li key={l.href} className={i > 0 ? "border-l border-white/25" : ""}>
-                  <Link href={l.href} className="px-2.5 py-1 text-white/90 transition hover:text-jaune-vif sm:px-4">
+                  <Link href={l.href} className="whitespace-nowrap px-2.5 py-1 text-white/90 transition hover:text-jaune-vif sm:px-4 lg:px-2.5 xl:px-4">
                     {l.label}
                   </Link>
                 </li>
@@ -38,6 +39,13 @@ export function SiteFooter() {
           <Suspense fallback={<span className="h-10 w-56 lg:ml-auto" aria-hidden />}>
             <WhatsAppLink />
           </Suspense>
+          <ul className="flex items-center gap-2.5 lg:ml-4 xl:ml-6" aria-label="Nos réseaux">
+            {SOCIAL_LINKS.map((s) => (
+              <li key={s.name}>
+                <SocialButton social={s} className="size-10" />
+              </li>
+            ))}
+          </ul>
         </div>
       </div>
       <div className="flex h-1.5" aria-hidden>
@@ -59,7 +67,7 @@ async function WhatsAppLink() {
       href={whatsappLink(phone, "Bonjour Lapoopyy Store !")}
       target="_blank"
       rel="noopener noreferrer"
-      className="flex items-center gap-3 font-bold tabular-nums text-white transition hover:text-jaune-vif lg:ml-auto lg:border-l lg:border-white/25 lg:pl-8"
+      className="flex items-center gap-3 whitespace-nowrap font-bold tabular-nums text-white transition hover:text-jaune-vif lg:ml-auto lg:border-l lg:border-white/25 lg:pl-5 xl:pl-8"
       aria-label={`Écrire sur WhatsApp : ${phoneDisplay}`}
     >
       <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#25d366] text-white">
