@@ -5,8 +5,9 @@ import { Suspense } from "react";
 import { MapPin, MessageCircle, SearchX } from "lucide-react";
 import { COLLECTIONS, CollectionHero, type CollectionKey } from "@/components/catalogue/collection-hero";
 import { FiltersPanel } from "@/components/catalogue/filters-panel";
-import { FiltersToggle, SortSelect } from "@/components/catalogue/filters-toggle";
+import { FiltersToggle } from "@/components/catalogue/filters-toggle";
 import { ProductCard } from "@/components/catalogue/product-card";
+import { SortSelect } from "@/components/catalogue/sort-select";
 import { BodyOnHanger, DressOnHanger, Shoes, TeeOnHanger } from "@/components/home/illustrations";
 import { AccountBanner } from "@/components/home/sections";
 import { findCategory } from "@/lib/catalogue";
@@ -79,7 +80,7 @@ async function Catalogue({ searchParams }: Pick<PageProps<"/catalogue">, "search
               <Form action="/catalogue" className="flex items-center gap-2.5">
                 <Hidden params={params} skip={["tri", "page"]} />
                 <span className="text-sm font-semibold text-encre">Trier par :</span>
-                <SortSelect value={filters.tri} options={[...SORTS]} />
+                <SortSelect key={filters.tri} value={filters.tri} options={[...SORTS]} />
                 <noscript>
                   <button type="submit" className="rounded-xl bg-marine px-3 py-2 text-sm font-bold text-white">
                     Trier
