@@ -1,0 +1,59 @@
+import "server-only";
+import { isSupabaseConfigured } from "@/lib/env";
+import { createClient } from "@/lib/supabase/server";
+
+export type Role = "client" | "admin" | "super_admin";
+
+export type CurrentUser = {
+  id: string;
+  email: string;
+  fullName: string;
+  whatsappPhone: string;
+  whatsappOptIn: boolean;
+  deliveryArea: string;
+  role: Role;
+  mustChangePassword: boolean;
+};
+
+/**
+ * Le compte connecté, ou null. Lit les cookies : à appeler sous <Suspense>,
+ * dans une action serveur ou un gestionnaire de route.
+ * Un compte désactivé est traité comme un visiteur.
+ */
+export async function getCurrentUser(): Promise<CurrentUser | null> {
+  if (!isSupabaseConfigured) return null;
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  const userId = data?.claims?.sub;
+  if (!userId) return null;
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("full_name, whatsapp_phone, whatsapp_opt_in, delivery_area, email, role, is_active, must_change_password")
+    .eq("id", userId)
+    .maybeSingle();
+  if (!profile || !profile.is_active) return null;
+
+  return {
+    id: userId,
+    email: profile.email ?? String(data.claims.email ?? ""),
+    fullName: profile.full_name,
+    whatsappPhone: profile.whatsapp_phone,
+    whatsappOptIn: profile.whatsapp_opt_in,
+    deliveryArea: profile.delivery_area ?? "",
+    role: profile.role as Role,
+    mustChangePassword: profile.must_change_password,
+  };
+}
+
+/** Vrai si une session valide existe (sans lire le profil) : pour l'en-tête et les redirections. */
+export async function hasSession(): Promise<boolean> {
+  if (!isSupabaseConfigured) return false;
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  return Boolean(data?.claims?.sub);
+}
+
+export function isAdminRole(role: Role) {
+  return role === "admin" || role === "super_admin";
+}

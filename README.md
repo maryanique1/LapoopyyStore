@@ -34,5 +34,19 @@ npm run test:db      # rejoue les règles métier sur une base locale (PGlite), 
 npm run db:migrate   # applique les migrations manquantes au projet Supabase (SUPABASE_DB_URL)
 ```
 
+## Comptes
+
+Pages : `/inscription`, `/connexion`, `/mot-de-passe-oublie`, `/compte` (profil), `/compte/nouveau-mot-de-passe`.
+Les liens reçus par email passent par `/auth/confirm` (formes `?token_hash=…&type=…` et `?code=…`).
+Les actions serveur sont dans `src/lib/auth/actions.ts` ; le compte connecté se lit avec `getCurrentUser()`.
+
+```bash
+npm run admin:super -- email@exemple.com "Nom affiché"   # crée le super admin (une seule fois) et affiche
+                                                         # un lien à usage unique pour choisir son mot de passe
+```
+
+Emails (confirmation d'inscription, mot de passe oublié) : tant que le SMTP Resend n'est pas branché, Supabase
+n'envoie qu'aux membres de l'équipe du projet, avec un débit très limité.
+
 Les fonctions métier lèvent des codes courts (`BLOQUEE`, `PLUS_DISPONIBLE`, `PAIEMENT_EN_COURS`, `RESERVE_ADMIN`…)
 que l'application traduit en messages pour le client.

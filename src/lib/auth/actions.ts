@@ -1,0 +1,184 @@
+"use server";
+
+import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
+import { authErrorMessage, GENERIC_ERROR } from "@/lib/auth/errors";
+import type { FormState } from "@/lib/auth/form-state";
+import { safeNext } from "@/lib/auth/redirect";
+import { getCurrentUser } from "@/lib/auth/session";
+import { siteUrl } from "@/lib/env";
+import { normalizeWhatsapp } from "@/lib/phone";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const PASSWORD_MIN = 8;
+
+function text(formData: FormData, name: string) {
+  const v = formData.get(name);
+  return typeof v === "string" ? v.trim() : "";
+}
+
+function confirmUrl(next: string) {
+  return `${siteUrl}/auth/confirm?suite=${encodeURIComponent(next)}`;
+}
+
+// --- Connexion ---------------------------------------------------------------
+
+export async function signIn(_prev: FormState, formData: FormData): Promise<FormState> {
+  const email = text(formData, "email").toLowerCase();
+  const password = String(formData.get("password") ?? "");
+  const next = safeNext(formData.get("suite")) ?? "/compte";
+  const values = { email };
+
+  const fieldErrors: FormState["fieldErrors"] = {};
+  if (!EMAIL_RE.test(email)) fieldErrors.email = "Saisissez votre adresse email.";
+  if (!password) fieldErrors.password = "Saisissez votre mot de passe.";
+  if (Object.keys(fieldErrors).length) return { fieldErrors, values };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) return { error: authErrorMessage(error), values };
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("is_active, must_change_password")
+    .eq("id", data.user.id)
+    .maybeSingle();
+  if (profile && !profile.is_active) {
+    await supabase.auth.signOut();
+    return { error: "Ce compte est désactivé. Écrivez-nous sur WhatsApp.", values };
+  }
+  if (profile?.must_change_password) redirect("/compte/nouveau-mot-de-passe?premiere=1");
+  redirect(next);
+}
+
+// --- Inscription -------------------------------------------------------------
+
+export async function signUp(_prev: FormState, formData: FormData): Promise<FormState> {
+  const fullName = text(formData, "full_name").replace(/\s+/g, " ");
+  const whatsappRaw = text(formData, "whatsapp");
+  const email = text(formData, "email").toLowerCase();
+  const password = String(formData.get("password") ?? "");
+  const optIn = formData.get("whatsapp_opt_in") === "on";
+  const next = safeNext(formData.get("suite")) ?? "/compte";
+  const values = { full_name: fullName, whatsapp: whatsappRaw, email, whatsapp_opt_in: optIn ? "on" : "" };
+
+  const whatsapp = normalizeWhatsapp(whatsappRaw);
+  const fieldErrors: FormState["fieldErrors"] = {};
+  if (fullName.length < 2) fieldErrors.full_name = "Indiquez votre nom.";
+  else if (fullName.length > 80) fieldErrors.full_name = "Nom trop long (80 caractères au plus).";
+  if (!whatsapp) fieldErrors.whatsapp = "Numéro WhatsApp non valide. Exemple : 01 97 00 00 00, ou +33 6 12 34 56 78.";
+  if (!EMAIL_RE.test(email)) fieldErrors.email = "Adresse email non valide.";
+  if (password.length < PASSWORD_MIN) fieldErrors.password = `Au moins ${PASSWORD_MIN} caractères.`;
+  if (Object.keys(fieldErrors).length) return { fieldErrors, values };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.signUp({
+    email,
+    password,
+    options: {
+      emailRedirectTo: confirmUrl(next),
+      data: { full_name: fullName, whatsapp_phone: whatsapp, whatsapp_opt_in: optIn },
+    },
+  });
+  if (error) return { error: authErrorMessage(error), values };
+
+  // Confirmation d'email désactivée : la session est ouverte tout de suite.
+  if (data.session) redirect(next);
+
+  return {
+    success: `Presque fini ! Nous avons envoyé un email à ${email}. Ouvrez le lien qu'il contient pour activer votre compte.`,
+    values,
+  };
+}
+
+// --- Mot de passe oublié -----------------------------------------------------
+
+export async function requestPasswordReset(_prev: FormState, formData: FormData): Promise<FormState> {
+  const email = text(formData, "email").toLowerCase();
+  const values = { email };
+  if (!EMAIL_RE.test(email)) return { fieldErrors: { email: "Adresse email non valide." }, values };
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: confirmUrl("/compte/nouveau-mot-de-passe"),
+  });
+  if (error) return { error: authErrorMessage(error), values };
+
+  // Même réponse qu'un compte existe ou non : on ne révèle pas qui est inscrit.
+  return {
+    success: `Si un compte existe avec ${email}, un email vient de partir. Ouvrez le lien qu'il contient pour choisir un nouveau mot de passe.`,
+    values,
+  };
+}
+
+// --- Nouveau mot de passe (personne connectée, ou arrivée par le lien reçu) ---
+
+export async function updatePassword(_prev: FormState, formData: FormData): Promise<FormState> {
+  const password = String(formData.get("password") ?? "");
+  if (password.length < PASSWORD_MIN) {
+    return { fieldErrors: { password: `Au moins ${PASSWORD_MIN} caractères.` } };
+  }
+
+  const user = await getCurrentUser();
+  if (!user) redirect("/connexion?suite=/compte/nouveau-mot-de-passe");
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) return { error: authErrorMessage(error) };
+
+  if (user.mustChangePassword) {
+    // Colonne non modifiable par le client lui-même : passage par la clé serveur.
+    const { error: flagError } = await createAdminClient()
+      .from("profiles")
+      .update({ must_change_password: false, temp_password_expires_at: null })
+      .eq("id", user.id);
+    if (flagError) {
+      console.error("[auth] must_change_password :", flagError.message);
+      return { error: GENERIC_ERROR };
+    }
+  }
+  redirect("/compte?mdp=ok");
+}
+
+// --- Profil ------------------------------------------------------------------
+
+export async function updateProfile(_prev: FormState, formData: FormData): Promise<FormState> {
+  const user = await getCurrentUser();
+  if (!user) redirect("/connexion?suite=/compte");
+
+  const fullName = text(formData, "full_name").replace(/\s+/g, " ");
+  const whatsappRaw = text(formData, "whatsapp");
+  const deliveryArea = text(formData, "delivery_area").replace(/\s+/g, " ");
+  const optIn = formData.get("whatsapp_opt_in") === "on";
+  const values = { full_name: fullName, whatsapp: whatsappRaw, delivery_area: deliveryArea, whatsapp_opt_in: optIn ? "on" : "" };
+
+  const whatsapp = normalizeWhatsapp(whatsappRaw);
+  const fieldErrors: FormState["fieldErrors"] = {};
+  if (fullName.length < 2) fieldErrors.full_name = "Indiquez votre nom.";
+  else if (fullName.length > 80) fieldErrors.full_name = "Nom trop long (80 caractères au plus).";
+  if (!whatsapp) fieldErrors.whatsapp = "Numéro WhatsApp non valide. Exemple : 01 97 00 00 00.";
+  if (deliveryArea.length > 200) fieldErrors.delivery_area = "Adresse trop longue (200 caractères au plus).";
+  if (Object.keys(fieldErrors).length) return { fieldErrors, values };
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("profiles")
+    .update({ full_name: fullName, whatsapp_phone: whatsapp, delivery_area: deliveryArea || null, whatsapp_opt_in: optIn })
+    .eq("id", user.id);
+  if (error) {
+    console.error("[profil] mise à jour :", error.message);
+    return { error: GENERIC_ERROR, values };
+  }
+  refresh();
+  return { success: "Profil enregistré.", values: { ...values, whatsapp: whatsapp! } };
+}
+
+// --- Déconnexion -------------------------------------------------------------
+
+export async function signOut() {
+  const supabase = await createClient();
+  await supabase.auth.signOut();
+  redirect("/");
+}

@@ -1,0 +1,29 @@
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { Suspense } from "react";
+import { AuthCard, FormSkeleton } from "@/components/auth-card";
+import { safeNext } from "@/lib/auth/redirect";
+import { hasSession } from "@/lib/auth/session";
+import { SignupForm } from "./signup-form";
+
+export const metadata: Metadata = { title: "Créer un compte" };
+
+export default function SignupPage({ searchParams }: PageProps<"/inscription">) {
+  return (
+    <AuthCard
+      title="Créer un compte"
+      intro="Un compte suffit pour remplir votre panier, commander et suivre vos commandes."
+    >
+      <Suspense fallback={<FormSkeleton fields={4} />}>
+        <SignupLoader searchParams={searchParams} />
+      </Suspense>
+    </AuthCard>
+  );
+}
+
+async function SignupLoader({ searchParams }: Pick<PageProps<"/inscription">, "searchParams">) {
+  const params = await searchParams;
+  const suite = safeNext(typeof params.suite === "string" ? params.suite : null);
+  if (await hasSession()) redirect(suite ?? "/compte");
+  return <SignupForm suite={suite ?? ""} />;
+}
