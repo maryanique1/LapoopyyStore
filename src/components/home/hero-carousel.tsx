@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import accessoires from "../../../public/accueil/hero-accessoires.webp";
 import enfants from "../../../public/accueil/hero-enfants.webp";
-import facade from "../../../public/boutique/facade-jour.webp";
+import facade from "../../../public/accueil/hero-accueil-facade.webp";
 
 type Slide = {
   id: string;
@@ -44,7 +44,7 @@ const SLIDES: Slide[] = [
     text: "Robes, sweats, jeans : des articles importés, pièces uniques.",
     cta: { href: "/#nouveautes", label: "Voir les nouveautés" },
     image: enfants,
-    position: "object-[72%_50%] lg:object-[88%_50%]",
+    position: "object-[72%_50%] lg:object-[50%_18%]",
   },
   {
     id: "accessoires",
@@ -57,7 +57,7 @@ const SLIDES: Slide[] = [
     text: "Baskets, ballerines, sacs et chapeaux pour compléter chaque tenue.",
     cta: { href: "/catalogue?categorie=chaussures-accessoires", label: "Voir les chaussures" },
     image: accessoires,
-    position: "object-[96%_50%] lg:object-[100%_50%]",
+    position: "object-[96%_50%] lg:object-[50%_62%]",
   },
 ];
 
@@ -71,8 +71,8 @@ function subscribeReduced(onChange: () => void) {
 }
 
 /**
- * Bandeau de l'accueil : trois images qui défilent. Le texte est sur un aplat net, jamais sur la photo (ni voile,
- * ni flou, ni ombre) : à gauche sur grand écran, la photo entière à droite ; sur téléphone, sous l'image.
+ * Bandeau de l'accueil : trois images qui défilent. Sur grand écran, l'image en fond sur toute la largeur et le
+ * texte par-dessus, à gauche (ni voile, ni flou, ni ombre) ; sur téléphone, le texte sous l'image.
  * Défilement automatique, suspendu au survol et au clavier ; jamais si l'appareil demande moins d'animations.
  */
 export function HeroCarousel() {
@@ -109,8 +109,8 @@ export function HeroCarousel() {
     >
       <h1 className="sr-only">Lapoopyy Store : vêtements, chaussures et accessoires pour enfants de 0 à 12 ans</h1>
 
-      {/* Images : sur grand écran, elles commencent après la colonne de texte (28rem) alignée sur le contenu du site. */}
-      <div className="relative aspect-video overflow-hidden lg:absolute lg:inset-y-0 lg:left-[calc(max(2rem,(100%-72rem)/2+2rem)+30.5rem)] lg:right-0 lg:aspect-auto lg:rounded-l-[2.5rem]">
+      {/* Images : sur grand écran, en fond sur toute la largeur, le texte par-dessus. */}
+      <div className="relative aspect-video overflow-hidden lg:absolute lg:inset-0 lg:aspect-auto">
         {SLIDES.map((s, i) => (
           <div key={s.id} className={`absolute inset-0 transition-opacity duration-700 ${i === index ? "opacity-100" : "opacity-0"}`} aria-hidden>
             {s.id === "boutique" ? (
@@ -121,11 +121,11 @@ export function HeroCarousel() {
                 loading="eager"
                 fetchPriority="high"
                 data-facade=""
-                sizes="(min-width: 1024px) 60vw, 100vw"
-                className="origin-[45%_58%] animate-recul object-cover"
+                sizes="100vw"
+                className="origin-[49%_59%] animate-recul object-cover object-right lg:origin-[68%_59%]"
               />
             ) : (
-              <Image src={s.image} alt="" fill sizes="(min-width: 1024px) 60vw, 100vw" className={`object-cover ${s.position}`} />
+              <Image src={s.image} alt="" fill sizes="100vw" className={`object-cover ${s.position}`} />
             )}
           </div>
         ))}
