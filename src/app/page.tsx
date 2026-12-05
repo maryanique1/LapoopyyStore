@@ -1,7 +1,16 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { HeroIntro } from "@/components/home/hero-intro";
-import { FinalCta, HowToOrder, Portants, Promises, Spin360, VisitShop, VisitShopSkeleton } from "@/components/home/sections";
+import {
+  FinalCta,
+  HowToOrder,
+  NewArrivals,
+  NewArrivalsSkeleton,
+  Promises,
+  Spin360,
+  VisitShop,
+  VisitShopSkeleton,
+} from "@/components/home/sections";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { getCurrentUser, isAdminRole } from "@/lib/auth/session";
@@ -42,15 +51,17 @@ export default function Home() {
         <HeroIntro
           actions={
             <>
-              <Link href="#portants" className={primary}>
-                Découvrir les portants
+              <Link href="/catalogue" className={primary}>
+                Voir le catalogue
               </Link>
               <AccountCtaSlot className={glass} />
             </>
           }
         />
         <Promises />
-        <Portants accountCta={<AccountCtaSlot className={primary} />} />
+        <Suspense fallback={<NewArrivalsSkeleton />}>
+          <NewArrivals />
+        </Suspense>
         <HowToOrder />
         <Spin360 />
         <Suspense fallback={<VisitShopSkeleton />}>

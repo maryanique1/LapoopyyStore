@@ -1,5 +1,6 @@
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
+import { rememberAccount } from "@/lib/auth/known-account";
 import { safeNext } from "@/lib/auth/redirect";
 import { createClient } from "@/lib/supabase/server";
 
@@ -29,6 +30,7 @@ export async function GET(request: NextRequest) {
     if (error) console.error("[auth/confirm] exchangeCode :", error.code, error.message);
   }
 
+  if (ok) await rememberAccount();
   const target = new URL(ok ? next : "/connexion?lien=invalide", request.nextUrl.origin);
   return NextResponse.redirect(target);
 }

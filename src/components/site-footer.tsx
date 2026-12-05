@@ -1,23 +1,26 @@
 import Image from "next/image";
 import Link from "next/link";
+import { Suspense } from "react";
+import { MapPin, Phone } from "lucide-react";
 import { LapoopyyWordmark } from "@/components/lapoopyy-wordmark";
 import { MOBILE_MONEY_OPERATORS } from "@/lib/format";
+import { getShopInfo } from "@/lib/shop";
 import logo from "../../public/logo-lapoopyy.png";
 
 const COLUMNS = [
   {
     title: "La boutique",
     links: [
-      { href: "/#portants", label: "Les portants" },
-      { href: "/#commander", label: "Comment commander" },
-      { href: "/#boutique", label: "Nous rendre visite" },
+      { href: "/", label: "Accueil" },
+      { href: "/catalogue", label: "Catalogue" },
+      { href: "/a-propos", label: "À propos" },
     ],
   },
   {
     title: "Mon compte",
     links: [
-      { href: "/inscription", label: "Créer mon compte" },
-      { href: "/connexion", label: "Se connecter" },
+      { href: "/inscription", label: "Créer un compte" },
+      { href: "/connexion", label: "Connexion" },
       { href: "/compte/commandes", label: "Suivre mes commandes" },
     ],
   },
@@ -41,6 +44,9 @@ export function SiteFooter() {
             <LapoopyyWordmark className="text-lg" /> <span className="font-bold text-white">Store</span> : le prêt-à-porter
             des enfants de 0 à 12 ans, au Bénin. Des pièces importées, souvent uniques.
           </p>
+          <Suspense fallback={null}>
+            <ShopContact />
+          </Suspense>
         </div>
 
         {COLUMNS.map((c) => (
@@ -81,3 +87,24 @@ export function SiteFooter() {
 
 // Année fixée à la construction de la page (pas d'horloge pendant le pré-rendu).
 const COPYRIGHT_YEAR = 2026;
+
+/** Adresse et numéro de la boutique (paramètres). À placer sous <Suspense>. */
+async function ShopContact() {
+  const { phone, phoneDisplay, address } = await getShopInfo();
+  return (
+    <ul className="mt-5 space-y-2 text-[15px]">
+      {address && (
+        <li className="flex gap-2.5">
+          <MapPin className="mt-0.5 size-4 shrink-0 text-rose" aria-hidden />
+          {address}
+        </li>
+      )}
+      <li>
+        <a href={`tel:${phone}`} className="inline-flex items-center gap-2.5 font-bold text-white transition hover:text-jaune">
+          <Phone className="size-4 shrink-0 text-ciel" aria-hidden />
+          {phoneDisplay}
+        </a>
+      </li>
+    </ul>
+  );
+}

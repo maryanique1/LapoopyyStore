@@ -2,25 +2,37 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { Menu, X } from "lucide-react";
 
-/** Lien du menu latéral : surligné en jaune quand on est sur sa page (ou une sous-page). */
-export function NavLink({
-  href,
-  icon,
-  children,
-  exact = false,
-  badge,
-}: {
+type NavLinkProps = {
   href: string;
   icon: ReactNode;
   children: ReactNode;
   exact?: boolean;
   badge?: ReactNode;
-}) {
+};
+
+/**
+ * Lien du menu latéral : surligné en jaune quand on est sur sa page (ou une sous-page).
+ * L'adresse courante n'est connue qu'à la requête sur les pages à paramètre (fiche d'un article) :
+ * le lien s'affiche d'abord non surligné, puis se met à jour.
+ */
+export function NavLink(props: NavLinkProps) {
+  return (
+    <Suspense fallback={<NavLinkView {...props} active={false} />}>
+      <ActiveNavLink {...props} />
+    </Suspense>
+  );
+}
+
+function ActiveNavLink(props: NavLinkProps) {
   const pathname = usePathname();
-  const active = exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
+  const active = props.exact ? pathname === props.href : pathname === props.href || pathname.startsWith(`${props.href}/`);
+  return <NavLinkView {...props} active={active} />;
+}
+
+function NavLinkView({ href, icon, children, badge, active }: NavLinkProps & { active: boolean }) {
   return (
     <Link
       href={href}
@@ -43,7 +55,15 @@ export function NavLink({
 }
 
 /** Menu en tiroir pour le téléphone : le même contenu que la barre latérale. */
-export function MobileNav({ children, label = "Menu" }: { children: ReactNode; label?: string }) {
+export function MobileNav(props: { children: ReactNode; label?: string }) {
+  return (
+    <Suspense fallback={<span className="size-11 rounded-2xl bg-white ring-1 ring-ligne lg:hidden" aria-hidden />}>
+      <MobileNavInner {...props} />
+    </Suspense>
+  );
+}
+
+function MobileNavInner({ children, label = "Menu" }: { children: ReactNode; label?: string }) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
   const [lastPath, setLastPath] = useState(pathname);

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
-import { Info, Package, ShoppingBag, Store, Truck } from "lucide-react";
+import { ChevronRight, Info, Package, ShoppingBag, Store, Truck } from "lucide-react";
 import { PageSkeleton } from "@/components/dashboard/skeleton";
 import { ButtonLink, Card, EmptyState, PageHeader, StatusBadge } from "@/components/dashboard/ui";
 import { requireClient } from "@/lib/auth/session";
@@ -23,12 +24,12 @@ type OrderRow = {
 
 /** Ce que le client doit savoir à chaque étape. */
 const NEXT_STEP: Partial<Record<OrderStatus, string>> = {
-  a_contacter: "L'équipe vous contacte sur WhatsApp pour le paiement.",
+  a_contacter: "À payer : ouvrez la commande pour payer par mobile money, ou attendez notre message WhatsApp.",
   paiement_a_verifier: "Votre capture de paiement est en cours de vérification.",
-  payee: "Paiement confirmé : vos pièces sont mises de côté.",
-  prete: "Vos pièces sont prêtes.",
-  en_livraison: "Vos pièces sont en route avec le coursier.",
-  plus_disponible: "Une pièce a été payée par un autre client avant vous.",
+  payee: "Paiement confirmé : vos articles sont mis de côté.",
+  prete: "Vos articles sont prêts.",
+  en_livraison: "Vos articles sont en route avec le coursier.",
+  plus_disponible: "Un article a été payé par un autre client avant vous.",
 };
 
 export default function MyOrdersPage() {
@@ -53,7 +54,7 @@ async function MyOrders() {
 
   return (
     <>
-      <PageHeader title="Mes commandes" subtitle="Le suivi de chaque commande, de la réservation à la remise des pièces." />
+      <PageHeader title="Mes commandes" subtitle="Le suivi de chaque commande, du paiement à la remise des articles." />
 
       {orders.length === 0 ? (
         <Card>
@@ -62,19 +63,22 @@ async function MyOrders() {
             tone="jaune"
             title="Vous n'avez pas encore commandé"
             action={
-              <ButtonLink href="/" icon={<Store />}>
-                Entrer dans la boutique
+              <ButtonLink href="/catalogue" icon={<Store />}>
+                Voir le catalogue
               </ButtonLink>
             }
           >
-            Les pièces sont souvent uniques : le premier qui paie l&apos;emporte. Vos commandes s&apos;afficheront ici.
+            Les articles sont souvent uniques : le premier qui paie l&apos;emporte. Vos commandes s&apos;afficheront ici.
           </EmptyState>
         </Card>
       ) : (
         <div className="space-y-4">
           {orders.map((o) => (
             <Card key={o.id} padded={false}>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-ligne px-5 py-4 sm:px-6">
+              <Link
+                href={`/compte/commandes/${o.id}`}
+                className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-t-3xl border-b border-ligne px-5 py-4 transition hover:bg-creme/60 sm:px-6"
+              >
                 <span className="grid size-11 place-items-center rounded-2xl bg-ciel-pale text-ciel-fonce">
                   <Package className="size-5" aria-hidden />
                 </span>
@@ -83,7 +87,8 @@ async function MyOrders() {
                   <p className="text-sm text-gris">Passée le {formatDateTime(o.created_at)}</p>
                 </div>
                 <StatusBadge status={o.status} audience="client" />
-              </div>
+                <ChevronRight className="size-5 text-gris" aria-hidden />
+              </Link>
               <ul className="divide-y divide-ligne px-5 sm:px-6">
                 {o.order_items.map((i) => (
                   <li key={i.id} className="flex items-center gap-3 py-3 text-sm">

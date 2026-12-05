@@ -1,4 +1,4 @@
-// Petits dessins à plat pour les portants et le mannequin 360° (couleurs du logo, aucun visuel inventé de pièce).
+// Petits dessins à plat de vêtements et du mannequin 360° (couleurs du logo, aucun visuel inventé d'article).
 
 type Props = { fill: string; stroke: string; className?: string };
 

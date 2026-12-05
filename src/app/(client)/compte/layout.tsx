@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { LayoutDashboard, ShoppingBag, Store, UserRound } from "lucide-react";
+import { LayoutDashboard, ShoppingBag, ShoppingCart, Store, UserRound } from "lucide-react";
 import { NavLink } from "@/components/dashboard/nav";
 import { DashboardShell, NavSection } from "@/components/dashboard/shell";
 import { UserChip, UserChipSkeleton } from "@/components/dashboard/user-chip";
@@ -35,8 +35,11 @@ function ClientNav() {
         </NavLink>
       </NavSection>
       <NavSection label="Boutique">
-        <NavLink href="/" exact icon={<Store />}>
-          Visiter la boutique
+        <NavLink href="/catalogue" icon={<Store />}>
+          Catalogue
+        </NavLink>
+        <NavLink href="/panier" exact icon={<ShoppingCart />}>
+          Mon panier
         </NavLink>
       </NavSection>
     </>

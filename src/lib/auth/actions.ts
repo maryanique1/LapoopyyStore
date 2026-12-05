@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { authErrorMessage, GENERIC_ERROR } from "@/lib/auth/errors";
+import { rememberAccount } from "@/lib/auth/known-account";
 import type { FormState } from "@/lib/auth/form-state";
 import { safeNext } from "@/lib/auth/redirect";
 import { getCurrentUser, isAdminRole, type Role } from "@/lib/auth/session";
@@ -49,6 +50,7 @@ export async function signIn(_prev: FormState, formData: FormData): Promise<Form
     await supabase.auth.signOut();
     return { error: "Ce compte est désactivé. Écrivez-nous sur WhatsApp.", values };
   }
+  await rememberAccount();
   if (profile?.must_change_password) redirect("/compte/nouveau-mot-de-passe?premiere=1");
   // Sans page de retour demandée : l'équipe arrive au back-office, les clients dans leur espace.
   redirect(suite ?? (profile && isAdminRole(profile.role as Role) ? "/admin" : "/compte"));
@@ -84,6 +86,7 @@ export async function signUp(_prev: FormState, formData: FormData): Promise<Form
     },
   });
   if (error) return { error: authErrorMessage(error), values };
+  await rememberAccount();
 
   // Confirmation d'email désactivée : la session est ouverte tout de suite.
   if (data.session) redirect(next);

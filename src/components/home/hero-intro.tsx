@@ -3,13 +3,14 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { LapoopyyWordmark } from "@/components/lapoopyy-wordmark";
 import facade from "../../../public/boutique/facade-jour.webp";
 
-// Image de la façade (1280 × 849) : le point visé par le zoom est le milieu de la porte, à droite.
+// Image de la façade (1280 × 720) : le point visé par le zoom est le milieu de la porte, à droite.
 const IMG_W = 1280;
-const IMG_H = 849;
-const DOOR = { x: 1085, y: 545 };
-const SIGN = { top: 40, centerX: 680 }; // haut de l'enseigne, milieu de l'enseigne
+const IMG_H = 720;
+const DOOR = { x: 1000, y: 400 };
+const SIGN = { top: 35, centerX: 649 }; // haut de l'enseigne, milieu de l'enseigne
 const NAV_H = 72; // barre de navigation posée sur l'image
 const ZOOM_MS = 3800;
 
@@ -21,7 +22,6 @@ type Frame = { x: number; y: number; s: number };
  */
 function frames(w: number, h: number): { from: Frame; to: Frame } {
   const portrait = w / h < 1;
-  const cover = Math.max(w / IMG_W, h / IMG_H);
 
   let from: Frame;
   if (portrait) {
@@ -29,9 +29,11 @@ function frames(w: number, h: number): { from: Frame; to: Frame } {
     const s = (w / IMG_W) * 1.32;
     from = { s, x: w / 2 - SIGN.centerX * s, y: Math.max(NAV_H + 16, (h - IMG_H * s) / 2.4) };
   } else {
-    // De l'enseigne au gazon (environ 720 px de l'image) entre la barre et le bas de l'écran.
-    const s = Math.min(cover, (h - NAV_H) / 720);
-    from = { s, x: (w - IMG_W * s) / 2, y: NAV_H + 8 - SIGN.top * s };
+    // Façade entière sous la barre : l'image couvre la largeur et descend jusqu'en bas de l'écran,
+    // l'enseigne juste sous la barre (sur un écran très large, le bas du gazon est rogné).
+    const s = Math.max(w / IMG_W, (h - NAV_H) / IMG_H);
+    const y = Math.min(NAV_H, Math.max(h - IMG_H * s, NAV_H + 8 - SIGN.top * s));
+    from = { s, x: (w - IMG_W * s) / 2, y };
   }
 
   const s1 = portrait ? (h / IMG_H) * 1.45 : from.s * 1.45;
@@ -47,7 +49,7 @@ const transform = (f: Frame) => `translate3d(${f.x}px, ${f.y}px, 0) scale(${f.s}
 
 /**
  * Ouverture de l'accueil : écran « On allume la boutique… », puis la caméra s'approche de la porte
- * et « Bienvenue chez LPS » apparaît. Sans animation si le visiteur a réduit les animations.
+ * et « Bienvenue chez Lapoopyy Store » apparaît. Sans animation si le visiteur a réduit les animations.
  */
 export function HeroIntro({ actions }: { actions: ReactNode }) {
   const stage = useRef<HTMLDivElement>(null);
@@ -153,7 +155,7 @@ export function HeroIntro({ actions }: { actions: ReactNode }) {
       >
         <Image
           src={facade}
-          alt="La façade de la boutique Lapoopyy Store : enseigne multicolore, vitrine et mannequins enfants"
+          alt="La façade de la boutique Lapoopyy Store : enseigne multicolore, vitrine et mannequins enfants, palmiers de chaque côté"
           priority
           quality={90}
           sizes="1280px"
@@ -174,7 +176,7 @@ export function HeroIntro({ actions }: { actions: ReactNode }) {
       {/* Texte d'accueil */}
       <div className="absolute inset-0 flex items-end pb-14 sm:items-center sm:pb-0">
         <div className="mx-auto w-full max-w-6xl px-5 sm:px-8">
-          <div className="max-w-xl">
+          <div className="max-w-2xl">
             <p
               className={`font-titre text-lg font-semibold tracking-wide text-white/90 transition duration-1000 sm:text-xl ${
                 showText ? "translate-y-0 opacity-100 delay-1500" : "translate-y-4 opacity-0"
@@ -183,14 +185,19 @@ export function HeroIntro({ actions }: { actions: ReactNode }) {
               Bienvenue chez
             </p>
             <h1
-              className={`mt-1 font-titre text-[5.5rem] font-bold leading-[0.9] drop-shadow-[0_6px_24px_rgba(0,0,0,0.35)] transition duration-1000 sm:text-[9rem] ${
+              className={`mt-1 font-titre font-bold leading-[0.95] drop-shadow-[0_6px_24px_rgba(0,0,0,0.35)] transition duration-1000 ${
                 showText ? "translate-y-0 scale-100 opacity-100 delay-1900" : "translate-y-6 scale-95 opacity-0"
               }`}
             >
-              <span className="text-jaune">L</span>
-              <span className="text-ciel">P</span>
-              <span className="text-rose">S</span>
-              <span className="sr-only"> : Lapoopyy Store</span>
+              <span className="sr-only">Lapoopyy Store</span>
+              <span aria-hidden className="block">
+                <LapoopyyWordmark className="block text-[4.1rem] sm:text-[7rem]" />
+                <span className="mt-1 flex items-center gap-3 pl-1 text-[2.1rem] text-white sm:gap-4 sm:text-[3.25rem]">
+                  <span className="h-1.5 w-7 rounded-full bg-rose sm:w-10" />
+                  Store
+                  <span className="h-1.5 w-7 rounded-full bg-rose sm:w-10" />
+                </span>
+              </span>
             </h1>
             <p
               className={`mt-4 max-w-md text-lg font-semibold text-white/90 transition duration-1000 sm:text-xl ${
@@ -212,7 +219,7 @@ export function HeroIntro({ actions }: { actions: ReactNode }) {
 
       {/* Invitation à descendre */}
       <Link
-        href="#portants"
+        href="#nouveautes"
         className={`absolute bottom-5 right-5 hidden items-center gap-2 rounded-full bg-white/15 px-4 py-2 text-sm font-bold text-white ring-1 ring-white/40 backdrop-blur-md transition duration-1000 hover:bg-white/25 sm:flex ${
           phase === "fin" ? "opacity-100" : "opacity-0"
         }`}

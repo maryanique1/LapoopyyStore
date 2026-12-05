@@ -98,7 +98,7 @@ export const ORDER_STATUSES: OrderStatus[] = [
 ];
 
 export const ORDER_STATUS: Record<OrderStatus, { label: string; client: string; tone: Tone }> = {
-  a_contacter: { label: "À contacter", client: "Nous allons vous contacter", tone: "jaune" },
+  a_contacter: { label: "À contacter", client: "En attente de paiement", tone: "jaune" },
   paiement_a_verifier: { label: "Paiement à vérifier", client: "Paiement en vérification", tone: "rose" },
   payee: { label: "Payée", client: "Payée", tone: "vert" },
   prete: { label: "Prête", client: "Prête", tone: "ciel" },

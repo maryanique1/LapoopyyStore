@@ -81,7 +81,13 @@ export function SelectField({
   options,
   className,
   ...select
-}: SelectHTMLAttributes<HTMLSelectElement> & { label: string; name: string; error?: string; options: readonly string[] }) {
+}: SelectHTMLAttributes<HTMLSelectElement> & {
+  label: string;
+  name: string;
+  error?: string;
+  /** Texte seul (valeur = texte affiché), ou paire valeur / texte. */
+  options: readonly (string | { value: string; label: string })[];
+}) {
   const id = useId();
   return (
     <div className={className}>
@@ -96,11 +102,14 @@ export function SelectField({
         className={inputClass}
         {...select}
       >
-        {options.map((o) => (
-          <option key={o} value={o}>
-            {o}
-          </option>
-        ))}
+        {options.map((o) => {
+          const { value, label: text } = typeof o === "string" ? { value: o, label: o } : o;
+          return (
+            <option key={value} value={value}>
+              {text}
+            </option>
+          );
+        })}
       </select>
       {error && (
         <p id={`${id}-error`} className="mt-1.5 text-sm font-semibold text-rose-fonce">

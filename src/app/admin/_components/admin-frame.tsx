@@ -41,7 +41,7 @@ export function AdminNav() {
           Commandes
         </NavLink>
         <NavLink href="/admin/pieces" icon={<Shirt />}>
-          Pièces et portants
+          Articles
         </NavLink>
         <NavLink href="/admin/stock" icon={<Boxes />}>
           Stock

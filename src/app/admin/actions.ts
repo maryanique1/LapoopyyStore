@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { logAdmin } from "@/lib/admin-log";
 import { GENERIC_ERROR } from "@/lib/auth/errors";
 import type { FormState } from "@/lib/auth/form-state";
 import { getCurrentUser, type CurrentUser } from "@/lib/auth/session";
@@ -22,14 +23,6 @@ async function superAdmin(): Promise<CurrentUser | null> {
 function text(formData: FormData, name: string) {
   const v = formData.get(name);
   return typeof v === "string" ? v.trim() : "";
-}
-
-/** Inscrit l'action au journal d'activité (lisible par le super admin seulement). */
-async function logAdmin(actor: CurrentUser, action: string, targetType: string, targetId: string, data?: Record<string, unknown>) {
-  const { error } = await createAdminClient()
-    .from("admin_logs")
-    .insert({ actor_id: actor.id, action, target_type: targetType, target_id: targetId, data: data ?? null });
-  if (error) console.error("[journal]", action, error.message);
 }
 
 // --- Administrateurs -------------------------------------------------------------------

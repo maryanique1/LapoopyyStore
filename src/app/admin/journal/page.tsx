@@ -24,6 +24,13 @@ const ACTION: Record<string, { label: string; tone: Tone }> = {
   numero_depot_active: { label: "Numéro de dépôt activé", tone: "vert" },
   numero_depot_desactive: { label: "Numéro de dépôt masqué", tone: "neutre" },
   numero_depot_supprime: { label: "Numéro de dépôt supprimé", tone: "rose" },
+  piece_creee: { label: "Article créé", tone: "ciel" },
+  piece_modifiee: { label: "Article modifié", tone: "ciel" },
+  piece_publiee: { label: "Article mis en ligne", tone: "vert" },
+  piece_brouillon: { label: "Article retiré du site", tone: "jaune" },
+  piece_archivee: { label: "Article archivé", tone: "neutre" },
+  exemplaire_ajoute: { label: "Exemplaire ajouté", tone: "ciel" },
+  exemplaire_supprime: { label: "Exemplaire supprimé", tone: "rose" },
 };
 
 type LogRow = {

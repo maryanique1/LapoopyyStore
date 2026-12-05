@@ -1,14 +1,15 @@
 import type { ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { BadgeCheck, Hand, MessageCircle, Package, RotateCw, Smartphone, Sparkles, Store, Truck, Wallet } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
+import { ArrowRight, BadgeCheck, MapPin, MessageCircle, Package, Phone, RotateCw, Shirt, Smartphone, Sparkles, Store, Truck, Wallet } from "lucide-react";
+import { ProductCard } from "@/components/catalogue/product-card";
+import { getCatalogue, stockOf } from "@/lib/catalogue-data";
 import { MOBILE_MONEY_OPERATORS, whatsappLink } from "@/lib/format";
-import { formatPhone } from "@/lib/phone";
+import { getShopInfo } from "@/lib/shop";
 import facade from "../../../public/boutique/facade-jour.webp";
 import { BodyOnHanger, DressOnHanger, Mannequin360, Shoes, TeeOnHanger } from "./illustrations";
 
-function Eyebrow({ children, tone = "text-rose-fonce" }: { children: ReactNode; tone?: string }) {
+export function Eyebrow({ children, tone = "text-rose-fonce" }: { children: ReactNode; tone?: string }) {
   return <p className={`font-titre text-sm font-semibold uppercase tracking-[0.22em] ${tone}`}>{children}</p>;
 }
 
@@ -41,70 +42,78 @@ export function Promises() {
   );
 }
 
-// --- Les portants --------------------------------------------------------------------------------------
+// --- Les derniers articles ----------------------------------------------------------------------------
 
-const PORTANTS = [
-  { name: "Bébé", ages: "0 – 24 mois", card: "bg-jaune-pale", ring: "ring-jaune/50", Art: BodyOnHanger, fill: "#fddf60", stroke: "#7a5c00" },
-  { name: "Filles", ages: "2 – 12 ans", card: "bg-rose-pale", ring: "ring-rose/40", Art: DressOnHanger, fill: "#f273cb", stroke: "#a3156f" },
-  { name: "Garçons", ages: "2 – 12 ans", card: "bg-ciel-pale", ring: "ring-ciel/40", Art: TeeOnHanger, fill: "#3eb8fd", stroke: "#0a5f8f" },
-  { name: "Chaussures", ages: "et accessoires", card: "bg-vert-pale", ring: "ring-vert/50", Art: Shoes, fill: "#9bd189", stroke: "#3b6b2a" },
-];
-
-export function Portants({ accountCta }: { accountCta: ReactNode }) {
+/** Les derniers articles disponibles, en cartes. À placer sous <Suspense>. */
+export async function NewArrivals() {
+  const products = (await getCatalogue({ limit: 24 })).filter((p) => stockOf(p) > 0).slice(0, 8);
   return (
-    <section id="portants" className="scroll-mt-20 bg-creme px-4 py-20 sm:px-8 sm:py-28">
+    <section id="nouveautes" className="scroll-mt-20 bg-creme px-4 py-20 sm:px-8 sm:py-28">
       <div className="mx-auto max-w-6xl">
         <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
           <div>
             <Eyebrow>Le catalogue</Eyebrow>
-            <h2 className="mt-3 max-w-xl font-titre text-4xl font-bold leading-[1.05] text-encre sm:text-5xl">
-              Choisissez votre portant
-            </h2>
+            <h2 className="mt-3 max-w-xl font-titre text-4xl font-bold leading-[1.05] text-encre sm:text-5xl">Les derniers arrivés</h2>
           </div>
           <p className="max-w-md text-lg text-gris">
-            Environ 490 pièces importées, rangées comme dans la boutique. Chacune a sa photo sur cintre et sa vue à 360° sur
-            le mannequin.
+            Touchez un article : il s&apos;affiche sur le mannequin, avec ses tailles. Ajoutez-le au panier ou commandez-le tout de
+            suite.
           </p>
         </div>
 
-        <ul className="mt-10 grid grid-cols-2 gap-3 sm:mt-12 sm:gap-4 lg:grid-cols-4">
-          {PORTANTS.map(({ name, ages, card, ring, Art, fill, stroke }) => (
-            <li
-              key={name}
-              className={`group relative flex flex-col overflow-hidden rounded-[1.75rem] ${card} p-4 ring-1 sm:rounded-4xl sm:p-6 ${ring} transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-black/5`}
-            >
-              {/* tringle du portant */}
-              <span className="absolute inset-x-0 top-5 h-1.5 bg-white/80 sm:top-7" aria-hidden />
-              <Art
-                fill={fill}
-                stroke={stroke}
-                className="relative mx-auto -mt-1 h-28 w-auto origin-top transition duration-500 group-hover:-rotate-4 sm:h-44"
-              />
-              <p className="mt-3 font-titre text-2xl font-bold text-encre sm:mt-4 sm:text-3xl">{name}</p>
-              <p className="mt-0.5 text-sm font-semibold text-gris sm:mt-1 sm:text-base">{ages}</p>
-            </li>
-          ))}
-        </ul>
+        {products.length > 0 ? (
+          <ul className="mt-10 grid grid-cols-2 gap-3 sm:mt-12 sm:gap-5 lg:grid-cols-4">
+            {products.map((p, i) => (
+              <li key={p.id}>
+                <ProductCard product={p} priority={i < 4} />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="mt-10 overflow-hidden rounded-[2.5rem] bg-white px-6 py-12 text-center ring-1 ring-ligne sm:mt-12">
+            <div className="mx-auto flex max-w-lg items-start justify-center gap-3 sm:gap-6" aria-hidden>
+              <BodyOnHanger fill="#fddf60" stroke="#7a5c00" className="h-24 w-auto sm:h-32" />
+              <DressOnHanger fill="#f273cb" stroke="#a3156f" className="h-24 w-auto sm:h-32" />
+              <TeeOnHanger fill="#3eb8fd" stroke="#0a5f8f" className="h-24 w-auto sm:h-32" />
+              <Shoes fill="#9bd189" stroke="#3b6b2a" className="mt-8 h-16 w-auto sm:h-20" />
+            </div>
+            <p className="mt-8 font-titre text-3xl font-bold text-encre">Les premiers articles arrivent</p>
+            <p className="mx-auto mt-3 max-w-lg text-lg text-gris">
+              Environ 490 articles importés vont entrer au catalogue, chacun avec sa photo, sa description et sa vue sur le
+              mannequin.
+            </p>
+          </div>
+        )}
 
         <div className="mt-10 flex flex-col items-start gap-4 rounded-4xl bg-white p-6 ring-1 ring-ligne sm:flex-row sm:items-center sm:justify-between sm:p-8">
           <div>
-            <p className="font-titre text-2xl font-semibold text-encre">Les portants se remplissent</p>
-            <p className="mt-1 text-gris">Créez votre compte maintenant : vous serez prêt le jour où les pièces arrivent en ligne.</p>
+            <p className="font-titre text-2xl font-semibold text-encre">Tout le catalogue</p>
+            <p className="mt-1 text-gris">Bébé, fille, garçon : chaque article avec sa photo, sa description et ses tailles.</p>
           </div>
-          {accountCta}
+          <Link
+            href="/catalogue"
+            className="inline-flex shrink-0 items-center gap-2 rounded-full bg-jaune px-6 py-3.5 font-extrabold text-encre shadow-lg shadow-black/10 transition hover:brightness-95"
+          >
+            Voir le catalogue
+            <ArrowRight className="size-5" aria-hidden />
+          </Link>
         </div>
       </div>
     </section>
   );
 }
 
+export function NewArrivalsSkeleton() {
+  return <div id="nouveautes" className="h-[52rem] bg-creme" aria-hidden />;
+}
+
 // --- Comment commander ---------------------------------------------------------------------------------
 
 const STEPS = [
   {
-    icon: Hand,
-    title: "Décrochez une pièce",
-    text: "Regardez-la sur cintre et faites tourner le mannequin. Ajoutez-la à votre panier.",
+    icon: Shirt,
+    title: "Choisissez un article",
+    text: "Touchez-le dans le catalogue : il s'affiche sur le mannequin. Choisissez la taille, ajoutez-le au panier.",
     tone: "bg-jaune text-encre",
   },
   {
@@ -116,13 +125,13 @@ const STEPS = [
   {
     icon: BadgeCheck,
     title: "On vérifie, on prépare",
-    text: "L'équipe valide votre paiement et met vos pièces de côté. Vous suivez tout dans votre espace.",
+    text: "L'équipe valide votre paiement et met vos articles de côté. Vous suivez tout dans votre espace.",
     tone: "bg-rose text-encre",
   },
   {
     icon: Package,
     title: "Retrait ou coursier",
-    text: "Récupérez vos pièces en boutique, ou recevez-les par notre coursier partenaire.",
+    text: "Récupérez vos articles en boutique, ou recevez-les par notre coursier partenaire.",
     tone: "bg-vert text-encre",
   },
 ];
@@ -154,7 +163,7 @@ export function HowToOrder() {
           ))}
         </ol>
         <p className="mt-12 rounded-2xl bg-creme px-5 py-4 text-sm text-gris">
-          <b className="text-encre">Bon à savoir :</b> les pièces sont souvent uniques, elles ne sont ni reprises ni remboursées.
+          <b className="text-encre">Bon à savoir :</b> les articles sont souvent uniques ; ils ne sont ni repris ni remboursés.
           Une question sur une taille ? Demandez-nous avant de payer.
         </p>
       </div>
@@ -193,11 +202,12 @@ export function Spin360() {
             Le mannequin tourne, vous voyez tout
           </h2>
           <p className="mt-4 text-lg text-gris">
-            Dans le catalogue, chaque pièce est portée par un mannequin enfant qui fait un tour complet sur lui-même. Faites-le
-            pivoter du doigt : le dos, les côtés, les finitions, comme si vous l&apos;aviez entre les mains.
+            Touchez un article du catalogue : il s&apos;affiche sur un mannequin enfant, posé sur son podium, qui fait un tour
+            complet sur lui-même. Faites-le pivoter du doigt : le dos, les côtés, les finitions, comme si vous l&apos;aviez entre
+            les mains.
           </p>
           <ul className="mt-6 space-y-3 text-encre">
-            {["Photo sur cintre, nette et détourée", "Rotation à 360° sur le mannequin", "Taille, âge et mesures pour chaque exemplaire"].map((t) => (
+            {["L'article porté par le mannequin, à 360°", "Photo, détails et description", "Taille, âge et mesures, puis « Ajouter au panier »"].map((t) => (
               <li key={t} className="flex items-center gap-3 font-semibold">
                 <span className="grid size-7 place-items-center rounded-full bg-white text-vert-fonce shadow-sm">
                   <BadgeCheck className="size-4" aria-hidden />
@@ -214,44 +224,37 @@ export function Spin360() {
 
 // --- La boutique ---------------------------------------------------------------------------------------
 
-/** Adresse et WhatsApp de la boutique : réglés par le super admin dans le back-office. À placer sous <Suspense>. */
+/** Adresse et numéro de la boutique : réglés par le super admin dans le back-office. À placer sous <Suspense>. */
 export async function VisitShop() {
-  const supabase = await createClient();
-  const { data } = await supabase.from("settings").select("key, value").in("key", ["whatsapp_number", "shop_address"]);
-  const get = (k: string) => {
-    const v = data?.find((r) => r.key === k)?.value;
-    return typeof v === "string" ? v : "";
-  };
-  const whatsapp = get("whatsapp_number");
-  const address = get("shop_address");
+  const { phone, phoneDisplay, address } = await getShopInfo();
 
   return (
     <section id="boutique" className="scroll-mt-20 bg-creme px-4 py-20 sm:px-8 sm:py-28">
       <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-10 md:grid-cols-[1.1fr_1fr]">
-        {/* Cadrage sur la vitrine : zone de 500 × 400 px de l'image (x 300 → 800, y 300 → 700). */}
+        {/* Cadrage sur la vitrine : zone de 430 × 344 px de l'image (x 355 → 785, y 226 → 570). */}
         <div className="relative aspect-5/4 overflow-hidden rounded-4xl shadow-2xl shadow-black/10 ring-1 ring-ligne">
           <Image
             src={facade}
             alt="La vitrine de la boutique Lapoopyy Store et ses mannequins enfants"
             sizes="1280px"
-            className="absolute -left-[60%] -top-[75%] h-auto w-[256%] max-w-none"
+            className="absolute -left-[82.6%] -top-[65.7%] h-auto w-[297.7%] max-w-none"
           />
           <span className="absolute bottom-4 left-4 inline-flex items-center gap-2 rounded-full bg-white/90 px-4 py-2 text-sm font-extrabold text-encre backdrop-blur">
             <Store className="size-4" aria-hidden />
-            La boutique Lapoopyy
+            La boutique Lapoopyy Store
           </span>
         </div>
         <div>
           <Eyebrow tone="text-vert-fonce">Nous rendre visite</Eyebrow>
           <h2 className="mt-3 font-titre text-4xl font-bold leading-[1.05] text-encre sm:text-5xl">La boutique vous attend</h2>
           <p className="mt-4 text-lg text-gris">
-            Retirez vos commandes sur place, ou venez découvrir les nouveautés directement sur les portants.
+            Retirez vos commandes sur place, ou venez voir les nouveautés en boutique.
           </p>
           <dl className="mt-6 space-y-3">
             {address && (
               <div className="flex gap-3 rounded-2xl bg-white p-4 ring-1 ring-ligne">
                 <dt className="sr-only">Adresse</dt>
-                <Store className="mt-0.5 size-5 shrink-0 text-vert-fonce" aria-hidden />
+                <MapPin className="mt-0.5 size-5 shrink-0 text-vert-fonce" aria-hidden />
                 <dd className="font-semibold text-encre">{address}</dd>
               </div>
             )}
@@ -261,17 +264,24 @@ export async function VisitShop() {
               <dd className="font-semibold text-encre">Retrait en boutique, ou livraison par coursier partenaire</dd>
             </div>
           </dl>
-          {whatsapp && (
+          <div className="mt-6 flex flex-wrap gap-3">
             <a
-              href={whatsappLink(whatsapp, "Bonjour Lapoopyy Store !")}
+              href={whatsappLink(phone, "Bonjour Lapoopyy Store !")}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-6 inline-flex items-center gap-2 rounded-full bg-vert-fonce px-6 py-3.5 font-extrabold text-white shadow-md transition hover:brightness-110"
+              className="inline-flex items-center gap-2 rounded-full bg-vert-fonce px-6 py-3.5 font-extrabold text-white shadow-md transition hover:brightness-110"
             >
               <MessageCircle className="size-5" aria-hidden />
-              WhatsApp {formatPhone(whatsapp)}
+              Écrire sur WhatsApp
             </a>
-          )}
+            <a
+              href={`tel:${phone}`}
+              className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-3.5 font-extrabold text-encre ring-1 ring-ligne transition hover:ring-ciel"
+            >
+              <Phone className="size-5 text-ciel-fonce" aria-hidden />
+              {phoneDisplay}
+            </a>
+          </div>
         </div>
       </div>
     </section>
@@ -302,10 +312,10 @@ export function FinalCta({ accountCta }: { accountCta: ReactNode }) {
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             {accountCta}
             <Link
-              href="#portants"
+              href="/catalogue"
               className="inline-flex items-center rounded-full bg-white/10 px-6 py-3.5 font-extrabold text-white ring-1 ring-white/30 transition hover:bg-white/20"
             >
-              Voir les portants
+              Voir le catalogue
             </Link>
           </div>
         </div>

@@ -80,8 +80,8 @@ async function AccountHome({ searchParams }: Pick<PageProps<"/compte">, "searchP
         title={`Bonjour ${firstName} !`}
         subtitle="Bienvenue dans votre espace Lapoopyy Store : vos commandes, vos achats et vos informations."
         actions={
-          <ButtonLink href="/" icon={<Store />}>
-            Visiter la boutique
+          <ButtonLink href="/catalogue" icon={<Store />}>
+            Voir le catalogue
           </ButtonLink>
         }
       />
@@ -109,13 +109,14 @@ async function AccountHome({ searchParams }: Pick<PageProps<"/compte">, "searchP
           hint="Paiement, préparation ou livraison"
           href="/compte/commandes"
         />
-        <KpiTile icon={<Shirt />} tone="vert" label="Pièces achetées" value={formatNumber(s.items_bought)} hint="Depuis votre inscription" />
+        <KpiTile icon={<Shirt />} tone="vert" label="Articles achetés" value={formatNumber(s.items_bought)} hint="Depuis votre inscription" />
         <KpiTile
           icon={<ShoppingCart />}
           tone="rose"
           label="Dans mon panier"
           value={formatNumber(s.cart_items)}
           hint={s.cart_items > 0 ? "Le premier qui paie l'emporte" : "Votre panier est vide"}
+          href="/panier"
         />
       </div>
 
@@ -131,12 +132,12 @@ async function AccountHome({ searchParams }: Pick<PageProps<"/compte">, "searchP
               tone="jaune"
               title="Pas encore de commande"
               action={
-                <ButtonLink href="/" icon={<Store />}>
-                  Entrer dans la boutique
+                <ButtonLink href="/catalogue" icon={<Store />}>
+                  Voir le catalogue
                 </ButtonLink>
               }
             >
-              Entrez dans la boutique, décrochez une pièce sur son portant : votre commande apparaîtra ici, avec son suivi.
+              Choisissez un article dans le catalogue, ajoutez-le au panier et commandez : votre commande apparaîtra ici, avec son suivi.
             </EmptyState>
           ) : (
             <ul className="-my-2 divide-y divide-ligne">
@@ -144,7 +145,7 @@ async function AccountHome({ searchParams }: Pick<PageProps<"/compte">, "searchP
                 const n = o.order_items.reduce((a, i) => a + i.quantity, 0);
                 return (
                   <li key={o.id}>
-                    <Link href="/compte/commandes" className="-mx-2 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl px-2 py-3 hover:bg-creme">
+                    <Link href={`/compte/commandes/${o.id}`} className="-mx-2 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl px-2 py-3 hover:bg-creme">
                       <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-ciel-pale text-ciel-fonce">
                         <Receipt className="size-5" aria-hidden />
                       </span>
@@ -171,7 +172,8 @@ async function AccountHome({ searchParams }: Pick<PageProps<"/compte">, "searchP
           <Card title="Actions rapides">
             <ul className="-my-1 space-y-1">
               {[
-                { href: "/", icon: <Store />, label: "Visiter la boutique", tone: "bg-jaune-pale text-jaune-fonce" },
+                { href: "/catalogue", icon: <Store />, label: "Voir le catalogue", tone: "bg-jaune-pale text-jaune-fonce" },
+                { href: "/panier", icon: <ShoppingCart />, label: "Mon panier", tone: "bg-rose-pale text-rose-fonce" },
                 { href: "/compte/commandes", icon: <ShoppingBag />, label: "Suivre mes commandes", tone: "bg-ciel-pale text-ciel-fonce" },
                 { href: "/compte/profil", icon: <UserRound />, label: "Modifier mon profil", tone: "bg-vert-pale text-vert-fonce" },
                 { href: "/compte/nouveau-mot-de-passe", icon: <KeyRound />, label: "Changer mon mot de passe", tone: "bg-rose-pale text-rose-fonce" },
