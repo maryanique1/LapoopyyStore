@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type InputHTMLAttributes, type ReactNode } from "react";
+import { useId, useState, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { useFormStatus } from "react-dom";
 
 const inputClass =
@@ -28,6 +28,80 @@ export function Field({ label, name, error, hint, className, ...input }: FieldPr
           {hint}
         </p>
       )}
+      {error && (
+        <p id={`${id}-error`} className="mt-1.5 text-sm font-semibold text-rose-fonce">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function TextAreaField({
+  label,
+  name,
+  error,
+  hint,
+  className,
+  ...input
+}: TextareaHTMLAttributes<HTMLTextAreaElement> & { label: string; name: string; error?: string; hint?: ReactNode }) {
+  const id = useId();
+  const describedBy = [hint ? `${id}-hint` : null, error ? `${id}-error` : null].filter(Boolean).join(" ") || undefined;
+  return (
+    <div className={className}>
+      <label htmlFor={id} className="mb-1.5 block text-sm font-bold text-encre">
+        {label}
+      </label>
+      <textarea
+        id={id}
+        name={name}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy}
+        className={`${inputClass} min-h-24 resize-y leading-relaxed`}
+        {...input}
+      />
+      {hint && (
+        <p id={`${id}-hint`} className="mt-1.5 text-sm text-gris">
+          {hint}
+        </p>
+      )}
+      {error && (
+        <p id={`${id}-error`} className="mt-1.5 text-sm font-semibold text-rose-fonce">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function SelectField({
+  label,
+  name,
+  error,
+  options,
+  className,
+  ...select
+}: SelectHTMLAttributes<HTMLSelectElement> & { label: string; name: string; error?: string; options: readonly string[] }) {
+  const id = useId();
+  return (
+    <div className={className}>
+      <label htmlFor={id} className="mb-1.5 block text-sm font-bold text-encre">
+        {label}
+      </label>
+      <select
+        id={id}
+        name={name}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
+        className={inputClass}
+        {...select}
+      >
+        {options.map((o) => (
+          <option key={o} value={o}>
+            {o}
+          </option>
+        ))}
+      </select>
       {error && (
         <p id={`${id}-error`} className="mt-1.5 text-sm font-semibold text-rose-fonce">
           {error}
@@ -88,13 +162,21 @@ export function Checkbox({ name, defaultChecked, children }: { name: string; def
   );
 }
 
-export function SubmitButton({ children, pendingLabel }: { children: ReactNode; pendingLabel: string }) {
+export function SubmitButton({
+  children,
+  pendingLabel,
+  className = "w-full",
+}: {
+  children: ReactNode;
+  pendingLabel: string;
+  className?: string;
+}) {
   const { pending } = useFormStatus();
   return (
     <button
       type="submit"
       disabled={pending}
-      className="w-full rounded-full bg-jaune px-6 py-3.5 text-base font-extrabold text-encre shadow-md shadow-jaune/40 transition hover:brightness-95 disabled:cursor-wait disabled:opacity-70"
+      className={`${className} rounded-full bg-jaune px-6 py-3.5 text-base font-extrabold text-encre shadow-md shadow-jaune/40 transition hover:brightness-95 disabled:cursor-wait disabled:opacity-70`}
     >
       {pending ? pendingLabel : children}
     </button>

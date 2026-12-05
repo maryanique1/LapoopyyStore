@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { authErrorMessage, GENERIC_ERROR } from "@/lib/auth/errors";
 import type { FormState } from "@/lib/auth/form-state";
 import { safeNext } from "@/lib/auth/redirect";
-import { getCurrentUser } from "@/lib/auth/session";
+import { getCurrentUser, isAdminRole, type Role } from "@/lib/auth/session";
 import { siteUrl } from "@/lib/env";
 import { normalizeWhatsapp } from "@/lib/phone";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -28,7 +28,7 @@ function confirmUrl(next: string) {
 export async function signIn(_prev: FormState, formData: FormData): Promise<FormState> {
   const email = text(formData, "email").toLowerCase();
   const password = String(formData.get("password") ?? "");
-  const next = safeNext(formData.get("suite")) ?? "/compte";
+  const suite = safeNext(formData.get("suite"));
   const values = { email };
 
   const fieldErrors: FormState["fieldErrors"] = {};
@@ -42,7 +42,7 @@ export async function signIn(_prev: FormState, formData: FormData): Promise<Form
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("is_active, must_change_password")
+    .select("is_active, must_change_password, role")
     .eq("id", data.user.id)
     .maybeSingle();
   if (profile && !profile.is_active) {
@@ -50,7 +50,8 @@ export async function signIn(_prev: FormState, formData: FormData): Promise<Form
     return { error: "Ce compte est désactivé. Écrivez-nous sur WhatsApp.", values };
   }
   if (profile?.must_change_password) redirect("/compte/nouveau-mot-de-passe?premiere=1");
-  redirect(next);
+  // Sans page de retour demandée : l'équipe arrive au back-office, les clients dans leur espace.
+  redirect(suite ?? (profile && isAdminRole(profile.role as Role) ? "/admin" : "/compte"));
 }
 
 // --- Inscription -------------------------------------------------------------
@@ -139,7 +140,7 @@ export async function updatePassword(_prev: FormState, formData: FormData): Prom
       return { error: GENERIC_ERROR };
     }
   }
-  redirect("/compte?mdp=ok");
+  redirect(isAdminRole(user.role) ? "/admin?mdp=ok" : "/compte?mdp=ok");
 }
 
 // --- Profil ------------------------------------------------------------------

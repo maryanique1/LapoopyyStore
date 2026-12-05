@@ -1,4 +1,6 @@
 import "server-only";
+import { redirect } from "next/navigation";
+import { cache } from "react";
 import { isSupabaseConfigured } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 
@@ -18,9 +20,9 @@ export type CurrentUser = {
 /**
  * Le compte connecté, ou null. Lit les cookies : à appeler sous <Suspense>,
  * dans une action serveur ou un gestionnaire de route.
- * Un compte désactivé est traité comme un visiteur.
+ * Un compte désactivé est traité comme un visiteur. Mis en cache le temps d'une requête.
  */
-export async function getCurrentUser(): Promise<CurrentUser | null> {
+export const getCurrentUser = cache(async function getCurrentUser(): Promise<CurrentUser | null> {
   if (!isSupabaseConfigured) return null;
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
@@ -44,7 +46,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
     role: profile.role as Role,
     mustChangePassword: profile.must_change_password,
   };
-}
+});
 
 /** Vrai si une session valide existe (sans lire le profil) : pour l'en-tête et les redirections. */
 export async function hasSession(): Promise<boolean> {
@@ -56,4 +58,31 @@ export async function hasSession(): Promise<boolean> {
 
 export function isAdminRole(role: Role) {
   return role === "admin" || role === "super_admin";
+}
+
+export const ROLE_LABEL: Record<Role, string> = { client: "Client", admin: "Admin", super_admin: "Super admin" };
+
+/**
+ * Le compte connecté, sinon renvoi vers la connexion (retour ensuite à `suite`).
+ * Un compte au mot de passe temporaire doit d'abord choisir le sien.
+ */
+export async function requireUser(suite: string): Promise<CurrentUser> {
+  const user = await getCurrentUser();
+  if (!user) redirect(`/connexion?suite=${encodeURIComponent(suite)}`);
+  if (user.mustChangePassword) redirect("/compte/nouveau-mot-de-passe?premiere=1");
+  return user;
+}
+
+/** Réservé aux admins et au super admin ; un client est renvoyé vers son espace. */
+export async function requireAdmin(suite = "/admin"): Promise<CurrentUser> {
+  const user = await requireUser(suite);
+  if (!isAdminRole(user.role)) redirect("/compte");
+  return user;
+}
+
+/** Réservé au super admin ; un admin est renvoyé au tableau de bord. */
+export async function requireSuperAdmin(suite: string): Promise<CurrentUser> {
+  const user = await requireAdmin(suite);
+  if (user.role !== "super_admin") redirect("/admin");
+  return user;
 }

@@ -333,6 +333,33 @@ await as(ids.superAdmin, async () => {
   check("super admin : lit le journal", (await all("select * from public.admin_logs")).length > 0);
 });
 
+// --- Tableaux de bord --------------------------------------------------------------
+await as(ids.c1, async () => {
+  await expectError("client : tableau de bord admin refusé", "RESERVE_ADMIN", () =>
+    db.query("select public.admin_dashboard()"),
+  );
+  const d = (await one("select public.client_dashboard() d")).d;
+  check("tableau client : ses commandes comptées", d.orders_total >= 1, JSON.stringify(d));
+  check("tableau client : total dépensé = commandes payées", d.total_spent === 8000, String(d.total_spent));
+  check("tableau client : membre depuis", Boolean(d.member_since));
+});
+await as("anon", async () => {
+  await expectError("visiteur : tableau client refusé", "permission denied", () =>
+    db.query("select public.client_dashboard()"),
+  );
+});
+await as(ids.admin, async () => {
+  const d = (await one("select public.admin_dashboard() d")).d;
+  check("tableau admin : commandes par statut", Object.values(d.orders_by_status).reduce((a, b) => a + b, 0) === d.orders_total);
+  check("tableau admin : ventes en ligne et en boutique", d.units_sold_online >= 1 && d.units_sold_shop === 1, JSON.stringify(d));
+  check("tableau admin : clients comptés", d.clients_total === 3, String(d.clients_total));
+  const days = d.revenue_by_day;
+  const sum = (k) => days.reduce((a, x) => a + Number(x[k]), 0);
+  check("tableau admin : 14 jours de chiffre d'affaires", days.length === 14, String(days.length));
+  check("tableau admin : CA en ligne du jour = CA en ligne", sum("online") === Number(d.revenue_online), JSON.stringify(days.at(-1)));
+  check("tableau admin : CA boutique compté", Number(d.revenue_shop) > 0 && sum("shop") === Number(d.revenue_shop), String(d.revenue_shop));
+});
+
 // --- Bilan ---------------------------------------------------------------------------
 console.log(`\n${passed} vérifications réussies, ${failures.length} échec(s).`);
 for (const f of failures) console.log("  ÉCHEC :", f);

@@ -1,4 +1,5 @@
 import "server-only";
+import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 import { supabasePublishableKey, supabaseUrl } from "@/lib/env";
@@ -10,6 +11,9 @@ import { supabasePublishableKey, supabaseUrl } from "@/lib/env";
  */
 export async function createClient() {
   const cookieStore = await cookies();
+  // Le client Supabase lit l'horloge (validité de la session) : jamais pendant un pré-rendu
+  // ni un préchargement, seulement au moment de la vraie requête.
+  await io();
   return createServerClient(supabaseUrl, supabasePublishableKey, {
     cookies: {
       getAll() {

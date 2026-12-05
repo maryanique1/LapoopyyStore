@@ -1,0 +1,101 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { Smartphone, Trash2 } from "lucide-react";
+import { PageSkeleton } from "@/components/dashboard/skeleton";
+import { Card, EmptyState, PageHeader, Pill } from "@/components/dashboard/ui";
+import { requireSuperAdmin } from "@/lib/auth/session";
+import { formatPhone } from "@/lib/phone";
+import { createClient } from "@/lib/supabase/server";
+import { deleteDepositAccount, setDepositAccountActive } from "../actions";
+import { DepositAccountForm, SettingsForm } from "./settings-forms";
+
+export const metadata: Metadata = { title: "Paramètres boutique" };
+
+type Account = { id: string; operator: string; number: string; holder_name: string; is_active: boolean };
+
+export default function SettingsPage() {
+  return (
+    <Suspense fallback={<PageSkeleton tiles={0} blocks={2} />}>
+      <SettingsView />
+    </Suspense>
+  );
+}
+
+async function SettingsView() {
+  await requireSuperAdmin("/admin/parametres");
+  const supabase = await createClient();
+  const [settingsRes, accountsRes] = await Promise.all([
+    supabase.from("settings").select("key, value"),
+    supabase.from("deposit_accounts").select("id, operator, number, holder_name, is_active").order("position"),
+  ]);
+  const settings = Object.fromEntries((settingsRes.data ?? []).map((r) => [r.key, r.value])) as Record<string, unknown>;
+  const accounts = (accountsRes.data ?? []) as Account[];
+  const whatsapp = typeof settings.whatsapp_number === "string" ? settings.whatsapp_number : "";
+
+  return (
+    <>
+      <PageHeader title="Paramètres boutique" subtitle="Réservé au super admin. Chaque modification est inscrite au journal d'activité." />
+
+      <div className="grid gap-6 xl:grid-cols-5">
+        <Card className="xl:col-span-3" title="Boutique" subtitle="Coordonnées et règles du paiement">
+          <SettingsForm
+            whatsapp={whatsapp ? formatPhone(whatsapp) : ""}
+            address={typeof settings.shop_address === "string" ? settings.shop_address : ""}
+            lockMinutes={Number(settings.payment_lock_minutes ?? 15)}
+            alertText={typeof settings.alert_text === "string" ? settings.alert_text : ""}
+          />
+        </Card>
+
+        <Card
+          className="xl:col-span-2"
+          title="Numéros de dépôt mobile money"
+          subtitle="Montrés au client seulement pendant son paiement"
+        >
+          {accounts.length === 0 ? (
+            <EmptyState icon={<Smartphone />} tone="jaune" title="Aucun numéro de dépôt" compact>
+              Ajoutez au moins un numéro : sans lui, les clients ne peuvent pas payer en ligne.
+            </EmptyState>
+          ) : (
+            <ul className="space-y-2">
+              {accounts.map((a) => (
+                <li key={a.id} className="flex flex-wrap items-center gap-3 rounded-2xl p-3 ring-1 ring-ligne">
+                  <span className="grid size-10 place-items-center rounded-xl bg-jaune-pale text-jaune-fonce">
+                    <Smartphone className="size-5" aria-hidden />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-extrabold text-encre">
+                      {a.operator} · <span className="tabular-nums">{formatPhone(a.number)}</span>
+                    </p>
+                    <p className="truncate text-sm text-gris">{a.holder_name}</p>
+                  </div>
+                  {a.is_active ? <Pill tone="vert">Actif</Pill> : <Pill tone="neutre">Masqué</Pill>}
+                  <form action={setDepositAccountActive}>
+                    <input type="hidden" name="id" value={a.id} />
+                    <input type="hidden" name="active" value={a.is_active ? "0" : "1"} />
+                    <button type="submit" className="rounded-full px-3 py-1.5 text-sm font-bold text-ciel-fonce hover:bg-ciel-pale">
+                      {a.is_active ? "Masquer" : "Activer"}
+                    </button>
+                  </form>
+                  <form action={deleteDepositAccount}>
+                    <input type="hidden" name="id" value={a.id} />
+                    <button
+                      type="submit"
+                      className="grid size-9 place-items-center rounded-full text-rose-fonce hover:bg-rose-pale"
+                      title="Supprimer ce numéro"
+                    >
+                      <Trash2 className="size-[18px]" aria-hidden />
+                      <span className="sr-only">Supprimer {a.operator} {a.number}</span>
+                    </button>
+                  </form>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="mt-5">
+            <DepositAccountForm />
+          </div>
+        </Card>
+      </div>
+    </>
+  );
+}
