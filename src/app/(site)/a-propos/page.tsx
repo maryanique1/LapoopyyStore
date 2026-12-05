@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { Check, Eye, Gem, Heart, ShoppingBag, Target } from "lucide-react";
-import { MISSION, REASONS, VALUES, VISION } from "@/components/about/about-content";
-import { ValuesFilm } from "@/components/about/values-film";
+import { Heart, ShoppingBag } from "lucide-react";
 import { CATEGORY_ITEMS } from "@/components/category-visuals";
 import { CategoryTile } from "@/components/home/sections";
 import { LapoopyyWordmark } from "@/components/lapoopyy-wordmark";
@@ -17,7 +15,7 @@ export const metadata: Metadata = {
     "Lapoopyy Store, la boutique de mode des enfants de 0 à 12 ans à Fidjrossè, Cotonou, et en ligne : vêtements, chaussures et accessoires, paiement par Mobile Money.",
 };
 
-/** Page « À propos » (maquette) : bandeau, histoire, film « Ce qui nous anime » (mission, vision, valeurs, atouts), catalogue, engagement. */
+/** Page « À propos » (maquette) : bandeau, histoire, catalogue, engagement. */
 export default function AboutPage() {
   return (
     <>
@@ -47,7 +45,6 @@ export default function AboutPage() {
       </ScreenHero>
 
       <Story />
-      <Values />
       <Catalogue />
       <Commitment />
     </>
@@ -82,82 +79,6 @@ function Story() {
         </div>
       </div>
     </section>
-  );
-}
-
-// --- Ce qui nous anime : le film, et sa version en texte ----------------------------------------------------
-
-/**
- * Mission, vision, valeurs et atouts : en film de motion design ; en texte pour les lecteurs d'écran (le film leur
- * est masqué) et, à la place du film, si l'appareil demande moins d'animations.
- */
-function Values() {
-  return (
-    <section aria-labelledby="titre-anime" className="bg-white px-4 pt-14 sm:px-8 sm:pt-20">
-      <div className="mx-auto max-w-6xl">
-        <h2 id="titre-anime" className="sr-only text-center font-titre motion-reduce:not-sr-only text-3xl font-bold leading-tight text-marine sm:text-4xl">
-          Ce qui nous <span className="text-rose-vif">anime</span>
-        </h2>
-        {/* Le titre est dit par le film (première scène) : affiché seulement avec la version en texte. */}
-        <div>
-          <ValuesFilm />
-        </div>
-        <div className="sr-only motion-reduce:not-sr-only">
-          <ValuesText />
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function ValuesText() {
-  const cards = [
-    { icon: Target, title: MISSION.title, body: <p>{MISSION.text}</p>, tone: "bg-jaune-pale text-jaune-fonce" },
-    { icon: Eye, title: VISION.title, body: <p>{VISION.text}</p>, tone: "bg-rose-pale text-rose-fonce" },
-    {
-      icon: Gem,
-      title: "Nos valeurs",
-      body: (
-        <ul className="space-y-1.5">
-          {VALUES.map((v) => (
-            <li key={v} className="flex items-center gap-2">
-              <Check className="size-4 shrink-0 text-vert-fonce" strokeWidth={3} aria-hidden />
-              {v}
-            </li>
-          ))}
-        </ul>
-      ),
-      tone: "bg-ciel-pale text-ciel-fonce",
-    },
-  ];
-  return (
-    <div className="mt-8 space-y-10">
-      <ul className="grid grid-cols-1 gap-5 md:grid-cols-3">
-        {cards.map(({ icon: Icon, title, body, tone }) => (
-          <li key={title} className="rounded-3xl bg-white p-6 ring-1 ring-ligne">
-            <span className={`grid size-12 place-items-center rounded-2xl ${tone}`}>
-              <Icon className="size-6" aria-hidden />
-            </span>
-            <h3 className="mt-3 font-titre text-2xl font-bold text-marine">{title}</h3>
-            <div className="mt-2 text-encre/85">{body}</div>
-          </li>
-        ))}
-      </ul>
-      <div>
-        <h3 className="text-center font-titre text-2xl font-bold text-marine">Pourquoi nous choisir ?</h3>
-        <ul className="mt-5 grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-5">
-          {REASONS.map(({ icon: Icon, title, text }) => (
-            <li key={title} className="flex flex-col items-center text-center">
-              <span className="grid size-14 place-items-center rounded-full bg-rose-pale text-rose-vif">
-                <Icon className="size-7" aria-hidden />
-              </span>
-              <span className="mt-2 font-titre text-lg font-bold text-marine">{title}</span>
-              <span className="text-sm text-encre/80">{text}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
   );
 }
 
