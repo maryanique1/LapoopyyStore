@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
-import { ArrowRight, Check, Loader2, MessageCircle, Phone, Ruler, ShoppingBag, Zap } from "lucide-react";
+import { Check, Loader2, MessageCircle, Phone, Ruler, ShoppingBag, Zap } from "lucide-react";
 import { addToCart, type ActionState } from "@/lib/orders/actions";
 
 export type PanelVariant = {
@@ -150,7 +150,6 @@ export function PurchasePanel({ slug, variants, viewer, whatsapp, phone, phoneDi
             </span>
             <Link href="/panier" className="inline-flex items-center gap-1 underline-offset-4 hover:underline">
               Voir mon panier
-              <ArrowRight className="size-4" aria-hidden />
             </Link>
           </p>
         )}

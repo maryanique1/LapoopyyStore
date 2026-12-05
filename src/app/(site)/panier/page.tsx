@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { AlertTriangle, ArrowRight, Lock, Minus, Plus, ShoppingBag, Shirt, Smartphone, Trash2, Truck } from "lucide-react";
+import { AlertTriangle, Lock, Minus, Plus, ShoppingBag, Shirt, Smartphone, Trash2, Truck } from "lucide-react";
 import { requireClient } from "@/lib/auth/session";
 import { photoMiniUrl } from "@/lib/catalogue";
 import { formatFcfa, MOBILE_MONEY_OPERATORS } from "@/lib/format";
@@ -78,7 +78,6 @@ async function Cart() {
             className="mt-7 inline-flex items-center gap-2 rounded-full bg-jaune px-6 py-3.5 font-extrabold text-encre shadow-md transition hover:brightness-95"
           >
             Voir le catalogue
-            <ArrowRight className="size-5" aria-hidden />
           </Link>
         </div>
       </section>
@@ -141,7 +140,6 @@ async function Cart() {
               className="mt-5 flex items-center justify-center gap-2 rounded-full bg-encre px-6 py-4 font-extrabold text-white shadow-lg shadow-black/15 transition hover:bg-black"
             >
               Commander
-              <ArrowRight className="size-5" aria-hidden />
             </Link>
           ) : (
             <p className="mt-5 rounded-2xl bg-creme px-4 py-3 text-sm font-semibold text-gris">Aucun article disponible à commander.</p>

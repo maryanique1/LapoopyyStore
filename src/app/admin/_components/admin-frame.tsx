@@ -102,14 +102,14 @@ async function PendingBadge() {
 export function AdminTopbar() {
   return (
     <>
-      <Form action="/admin/commandes" className="relative hidden max-w-md flex-1 sm:block" role="search">
+      <Form action="/admin/commandes" className="relative hidden min-w-0 max-w-md flex-1 sm:block" role="search">
         <Search className="pointer-events-none absolute left-4 top-1/2 size-[18px] -translate-y-1/2 text-gris" aria-hidden />
         <input
           type="search"
           name="q"
-          placeholder="Rechercher une commande : n°, nom, téléphone…"
+          placeholder="N° de commande, nom ou téléphone…"
           aria-label="Rechercher une commande"
-          className="h-11 w-full rounded-full border border-ligne bg-white pl-11 pr-4 text-sm text-encre outline-none placeholder:text-gris/80 focus:border-ciel focus:ring-4 focus:ring-ciel/20"
+          className="h-10 w-full rounded-xl border border-ligne bg-[#f6f7fa] pl-11 pr-4 text-sm text-encre outline-none placeholder:text-gris focus:border-ciel-fonce focus:ring-2 focus:ring-ciel/30"
         />
       </Form>
       <div className="ml-auto flex items-center gap-2">

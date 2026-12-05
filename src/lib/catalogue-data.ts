@@ -1,6 +1,8 @@
 import "server-only";
 import { cache } from "react";
 import type { Audience, CategorySlug } from "@/lib/catalogue";
+import { getDemoProducts } from "@/lib/catalogue-demo";
+import { isSupabaseConfigured } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 
 // Lecture du catalogue public : uniquement les articles en ligne (la base l'impose aussi, RLS).
@@ -17,6 +19,7 @@ export type CatalogueProduct = {
   hanger_image_path: string | null;
   variants: { id: string; size: string | null; age_range: string | null; measurements: string | null; stock_qty: number }[];
   images: { path: string; kind: "detail" | "vue_360"; position: number }[];
+  demo?: { category: CategorySlug; image: string };
 };
 
 type Row = Omit<CatalogueProduct, "variants" | "images"> & {
@@ -46,6 +49,7 @@ export function stockOf(p: Pick<CatalogueProduct, "variants">) {
 
 /** Articles en ligne, filtrés par catégorie (son adresse : « filles »…) et recherche. */
 export async function getCatalogue(filters: { categorie?: CategorySlug | null; q?: string; limit?: number } = {}) {
+  if (process.env.NODE_ENV === "development" && !isSupabaseConfigured) return getDemoProducts(filters);
   const supabase = await createClient();
   let query = supabase
     .from("products")
@@ -55,6 +59,13 @@ export async function getCatalogue(filters: { categorie?: CategorySlug | null; q
   const q = filters.q?.trim().replace(/[%_,()\\]/g, " ").slice(0, 60);
   if (q) query = query.or(`name.ilike.%${q}%,brand.ilike.%${q}%,description.ilike.%${q}%`);
   const { data, error } = await query.order("created_at", { ascending: false }).limit(filters.limit ?? 600);
+  if (!data?.length && process.env.NODE_ENV === "development") {
+    const demo = await getDemoProducts({ ...filters, q });
+    if (demo.length) {
+      if (error) console.warn("Catalogue de développement : Supabase indisponible.", error.message);
+      return demo;
+    }
+  }
   if (error) throw new Error(`Catalogue : ${error.message}`);
   const products = ((data ?? []) as unknown as Row[]).map(toProduct);
   // Les articles disponibles d'abord, les vendus à la fin.

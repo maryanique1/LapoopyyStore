@@ -3,7 +3,6 @@ import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import {
   CalendarDays,
-  ChevronRight,
   Hourglass,
   KeyRound,
   MapPin,
@@ -72,13 +71,14 @@ async function AccountHome({ searchParams }: Pick<PageProps<"/compte">, "searchP
   const s = statsRes.data as ClientStats;
   const orders = (ordersRes.data ?? []) as unknown as OrderRow[];
   const shopWhatsapp = typeof whatsappRes.data?.value === "string" ? whatsappRes.data.value : "";
-  const firstName = user.fullName.split(" ")[0] || "et bienvenue";
+  const firstName = user.fullName.trim().split(/\s+/)[0];
 
   return (
     <>
       <PageHeader
-        title={`Bonjour ${firstName} !`}
-        subtitle="Bienvenue dans votre espace Lapoopyy Store : vos commandes, vos achats et vos informations."
+        variant="client"
+        title={firstName ? `Bonjour ${firstName} !` : "Bienvenue !"}
+        subtitle="Suivez vos commandes et retrouvez vos informations de livraison."
         actions={
           <ButtonLink href="/catalogue" icon={<Store />}>
             Voir le catalogue
@@ -92,7 +92,7 @@ async function AccountHome({ searchParams }: Pick<PageProps<"/compte">, "searchP
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 @min-[42rem]:grid-cols-4">
         <KpiTile
           icon={<ShoppingBag />}
           tone="ciel"
@@ -120,9 +120,8 @@ async function AccountHome({ searchParams }: Pick<PageProps<"/compte">, "searchP
         />
       </div>
 
-      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div className="mt-5 grid items-start gap-5 @min-[48rem]:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]">
         <Card
-          className="lg:col-span-2"
           title="Mes dernières commandes"
           action={orders.length > 0 ? <CardLink href="/compte/commandes">Toutes mes commandes</CardLink> : undefined}
         >
@@ -145,21 +144,23 @@ async function AccountHome({ searchParams }: Pick<PageProps<"/compte">, "searchP
                 const n = o.order_items.reduce((a, i) => a + i.quantity, 0);
                 return (
                   <li key={o.id}>
-                    <Link href={`/compte/commandes/${o.id}`} className="-mx-2 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl px-2 py-3 hover:bg-creme">
-                      <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-ciel-pale text-ciel-fonce">
+                    <Link href={`/compte/commandes/${o.id}`} className="-mx-2 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1 rounded-xl px-2 py-3 hover:bg-ciel-pale/35">
+                      <span className="row-span-2 grid size-9 shrink-0 place-items-center self-start rounded-xl bg-ciel-pale text-ciel-fonce">
                         <Receipt className="size-5" aria-hidden />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate font-extrabold text-encre">
+                        <span className="block wrap-break-word font-extrabold text-marine">
                           {o.order_items[0]?.product_name ?? "Commande"}
                           {o.order_items.length > 1 ? ` et ${o.order_items.length - 1} autre${o.order_items.length > 2 ? "s" : ""}` : ""}
                         </span>
-                        <span className="block text-sm text-gris">
+                        <span className="block text-xs text-gris">
                           {o.number} · {formatDate(o.created_at)} · {n} article{n > 1 ? "s" : ""}
                         </span>
                       </span>
-                      <span className="font-extrabold tabular-nums text-encre">{formatFcfa(o.total)}</span>
-                      <StatusBadge status={o.status} audience="client" />
+                      <span className="col-start-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <span className="text-sm font-extrabold tabular-nums text-encre">{formatFcfa(o.total)}</span>
+                        <StatusBadge status={o.status} audience="client" />
+                      </span>
                     </Link>
                   </li>
                 );
@@ -168,7 +169,7 @@ async function AccountHome({ searchParams }: Pick<PageProps<"/compte">, "searchP
           )}
         </Card>
 
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-5">
           <Card title="Actions rapides">
             <ul className="-my-1 space-y-1">
               {[
@@ -182,7 +183,6 @@ async function AccountHome({ searchParams }: Pick<PageProps<"/compte">, "searchP
                   <Link href={a.href} className="-mx-2 flex items-center gap-3 rounded-2xl px-2 py-2 font-bold text-encre hover:bg-creme">
                     <span className={`grid size-10 place-items-center rounded-xl [&>svg]:size-5 ${a.tone}`}>{a.icon}</span>
                     <span className="flex-1">{a.label}</span>
-                    <ChevronRight className="size-5 text-gris" aria-hidden />
                   </Link>
                 </li>
               ))}
@@ -190,20 +190,16 @@ async function AccountHome({ searchParams }: Pick<PageProps<"/compte">, "searchP
           </Card>
 
           {shopWhatsapp && (
-            <section className="relative overflow-hidden rounded-3xl bg-vert-pale p-6 ring-1 ring-vert/40">
-              <span className="absolute -right-6 -top-6 size-28 rounded-full bg-vert/25" aria-hidden />
-              <span className="relative grid size-12 place-items-center rounded-2xl bg-white text-vert-fonce shadow-sm">
-                <MessageCircle className="size-6" aria-hidden />
-              </span>
-              <h2 className="relative mt-4 font-titre text-xl font-bold text-encre">Besoin d&apos;aide ?</h2>
-              <p className="relative mt-1 text-sm text-vert-fonce">
+            <section className="rounded-2xl bg-vert-pale p-5 ring-1 ring-vert/40 sm:p-6">
+              <h2 className="font-titre text-xl font-semibold text-marine">Besoin d&apos;aide ?</h2>
+              <p className="mt-1 text-sm text-vert-fonce">
                 Une question sur une taille, un paiement ou une livraison ? L&apos;équipe vous répond sur WhatsApp.
               </p>
               <a
                 href={whatsappLink(shopWhatsapp, `Bonjour Lapoopyy Store, c'est ${user.fullName}.`)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="relative mt-4 inline-flex items-center gap-2 rounded-full bg-vert-fonce px-5 py-2.5 text-sm font-extrabold text-white transition hover:brightness-110"
+                className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-vert-fonce px-4 py-2.5 text-sm font-extrabold text-white transition hover:brightness-110"
               >
                 <MessageCircle className="size-[18px]" aria-hidden />
                 Discuter sur WhatsApp
@@ -213,8 +209,8 @@ async function AccountHome({ searchParams }: Pick<PageProps<"/compte">, "searchP
         </div>
       </div>
 
-      <Card className="mt-6" title="En résumé">
-        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <Card className="mt-5" title="En résumé">
+        <dl className="grid gap-3 @min-[25rem]:grid-cols-2 @min-[54rem]:grid-cols-4">
           <Stat icon={<Wallet />} tone="bg-vert-pale text-vert-fonce" label="Total dépensé" value={formatFcfa(s.total_spent)} />
           <Stat icon={<Receipt />} tone="bg-ciel-pale text-ciel-fonce" label="Commandes payées" value={formatNumber(s.orders_paid)} />
           <Stat
@@ -247,7 +243,7 @@ function Stat({ icon, tone, label, value }: { icon: ReactNode; tone: string; lab
       <span className={`grid size-11 shrink-0 place-items-center rounded-2xl [&>svg]:size-5 ${tone}`}>{icon}</span>
       <div className="min-w-0">
         <dt className="text-xs font-bold text-gris sm:text-sm">{label}</dt>
-        <dd className="truncate font-titre text-lg font-bold text-encre first-letter:uppercase">{value}</dd>
+        <dd className="font-titre text-lg font-semibold wrap-break-word text-marine first-letter:uppercase">{value}</dd>
       </div>
     </div>
   );

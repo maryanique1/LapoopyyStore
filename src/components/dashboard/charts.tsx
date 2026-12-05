@@ -31,7 +31,7 @@ export function DailyRevenueChart({ days }: { days: Day[] }) {
   const empty = max === 0;
 
   return (
-    <div>
+    <div className="@container">
       <div className="mb-4 flex flex-wrap gap-x-5 gap-y-1 text-sm font-bold text-encre">
         <span className="inline-flex items-center gap-2">
           <Swatch color={SERIES.bleu} /> En ligne
@@ -51,7 +51,7 @@ export function DailyRevenueChart({ days }: { days: Day[] }) {
           ))}
         </div>
 
-        <div className="relative flex-1">
+        <div className="relative min-w-0 flex-1">
           {/* Grille discrète */}
           <div className="pointer-events-none absolute inset-x-0 top-0 h-[calc(100%-1.5rem)]" aria-hidden>
             <div className="absolute inset-x-0 top-0 border-t border-dashed border-ligne" />
@@ -65,8 +65,9 @@ export function DailyRevenueChart({ days }: { days: Day[] }) {
               const hOnline = (d.online / top) * 100;
               const hShop = (d.shop / top) * 100;
               const isLast = i === data.length - 1;
+              const showTick = i % 2 === (data.length - 1) % 2;
               return (
-                <li key={d.day} className="group relative flex flex-1 flex-col">
+                <li key={d.day} className="group relative flex min-w-0 flex-1 flex-col">
                   <div
                     tabIndex={0}
                     className="relative flex flex-1 flex-col-reverse gap-0.5 rounded-lg outline-none transition hover:bg-creme focus-visible:bg-creme focus-visible:ring-2 focus-visible:ring-ciel"
@@ -103,12 +104,15 @@ export function DailyRevenueChart({ days }: { days: Day[] }) {
                       </span>
                     </span>
                   </div>
-                  <span
-                    className={`mt-2 h-4 text-center text-[11px] font-bold leading-4 ${isLast ? "text-encre" : "text-gris"} ${
-                      i % 2 === (data.length - 1) % 2 ? "" : "invisible"
-                    }`}
-                  >
-                    {isLast ? "Auj." : formatDay(d.day).replace(/\.$/, "")}
+                  <span aria-hidden className="mt-2 h-4 text-center text-[11px] leading-4 font-bold whitespace-nowrap text-gris">
+                    {isLast ? (
+                      <span className="text-encre">Auj.</span>
+                    ) : showTick && (
+                      <>
+                        <span className="@min-[32rem]:hidden">{Number(d.day.slice(8, 10))}</span>
+                        <span className="hidden @min-[32rem]:inline">{formatDay(d.day).replace(/\.$/, "")}</span>
+                      </>
+                    )}
                   </span>
                 </li>
               );
@@ -116,8 +120,8 @@ export function DailyRevenueChart({ days }: { days: Day[] }) {
           </ol>
 
           {empty && (
-            <div className="absolute inset-x-0 top-0 grid h-[calc(100%-1.5rem)] place-items-center">
-              <p className="rounded-full bg-white/90 px-4 py-2 text-sm font-bold text-gris ring-1 ring-ligne">
+            <div className="pointer-events-none absolute inset-x-0 top-0 grid h-[calc(100%-1.5rem)] place-items-center">
+              <p className="rounded-xl bg-white/90 px-3 py-2 text-center text-sm font-bold text-gris ring-1 ring-ligne">
                 Aucune vente sur les 14 derniers jours
               </p>
             </div>

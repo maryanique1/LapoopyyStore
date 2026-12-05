@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, RotateCw, Shirt, ShoppingCart } from "lucide-react";
+import { RotateCw, Shirt, ShoppingCart } from "lucide-react";
 import { AUDIENCE_LABEL, photoMiniUrl } from "@/lib/catalogue";
 import { coverPath, stockOf, type CatalogueProduct } from "@/lib/catalogue-data";
 import { formatFcfa } from "@/lib/format";
@@ -12,6 +12,7 @@ import { QuickAdd } from "./quick-add";
  */
 export function ProductCard({ product: p, priority = false, compact = false }: { product: CatalogueProduct; priority?: boolean; compact?: boolean }) {
   const cover = coverPath(p);
+  const photo = p.demo?.image ?? (cover ? photoMiniUrl(cover) : null);
   const stock = stockOf(p);
   const available = p.variants.filter((v) => v.stock_qty > 0);
   const sizes = available.map((v) => v.size || v.age_range);
@@ -20,13 +21,13 @@ export function ProductCard({ product: p, priority = false, compact = false }: {
   return (
     <article className="group relative flex h-full flex-col overflow-hidden rounded-2xl bg-white shadow-[0_2px_16px_rgba(17,37,70,0.07)] ring-1 ring-ligne/80 transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-black/8">
       <div className={`relative isolate overflow-hidden bg-[#f4f1f3] ${compact ? "aspect-square sm:aspect-4/3" : "aspect-4/5"}`}>
-        {cover ? (
+        {photo ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={photoMiniUrl(cover)}
+            src={photo}
             alt=""
             loading={priority ? "eager" : "lazy"}
-            className={`size-full object-contain p-3 mix-blend-multiply transition duration-500 group-hover:scale-[1.04] ${stock === 0 ? "opacity-50 grayscale" : ""}`}
+            className={`size-full object-contain p-3 mix-blend-multiply transition duration-500 group-hover:scale-[1.04] ${stock === 0 && !p.demo ? "opacity-50 grayscale" : ""}`}
           />
         ) : (
           <div className="grid size-full place-items-center text-gris/30">
@@ -34,7 +35,9 @@ export function ProductCard({ product: p, priority = false, compact = false }: {
           </div>
         )}
         <div className="absolute left-2.5 top-2.5 flex flex-wrap gap-1.5">
-          {stock === 0 ? (
+          {p.demo ? (
+            <span className="rounded-full bg-white px-2.5 py-1 text-xs font-extrabold text-marine shadow-sm">Démo</span>
+          ) : stock === 0 ? (
             <span className="rounded-full bg-encre px-2.5 py-1 text-xs font-extrabold text-white">Vendu</span>
           ) : stock === 1 ? (
             <span className="rounded-full bg-white px-2.5 py-1 text-xs font-extrabold text-rose-fonce shadow-sm">Pièce unique</span>
@@ -52,7 +55,6 @@ export function ProductCard({ product: p, priority = false, compact = false }: {
         {!compact && (
           <span className="pointer-events-none absolute bottom-2.5 left-2.5 hidden translate-y-2 items-center gap-1.5 rounded-full bg-marine/85 px-3 py-1.5 text-xs font-bold text-white opacity-0 transition duration-300 group-hover:translate-y-0 group-hover:opacity-100 md:inline-flex">
             {has360 ? "Voir sur le mannequin" : "Voir l'article"}
-            <ArrowRight className="size-3.5" aria-hidden />
           </span>
         )}
       </div>
@@ -62,7 +64,7 @@ export function ProductCard({ product: p, priority = false, compact = false }: {
           <p className="text-xs font-bold uppercase tracking-wide text-gris">{[AUDIENCE_LABEL[p.audience], p.brand].filter(Boolean).join(" · ")}</p>
         )}
         <h3 className={`font-semibold leading-snug text-marine ${compact ? "text-[15px]" : "mt-1 font-titre text-lg"}`}>
-          <Link href={`/catalogue/${p.slug}`} className="after:absolute after:inset-0">
+          <Link href={p.demo ? `/catalogue/demo?article=${p.slug}` : `/catalogue/${p.slug}`} className="after:absolute after:inset-0">
             {p.name}
           </Link>
         </h3>

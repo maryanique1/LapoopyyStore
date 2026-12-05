@@ -3,7 +3,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import {
-  ArrowRight,
   BadgeCheck,
   Crown,
   MapPin,
@@ -27,21 +26,18 @@ import { MOBILE_MONEY_OPERATORS, whatsappLink } from "@/lib/format";
 import { getShopInfo } from "@/lib/shop";
 import telephone from "../../../public/accueil/cta-telephone.webp";
 import facade from "../../../public/boutique/facade-jour.webp";
+import { HowToOrderFilm } from "./how-to-order-film";
 import { BodyOnHanger, DressOnHanger, Shoes, TeeOnHanger } from "./illustrations";
 
 export function Eyebrow({ children, tone = "text-rose-fonce" }: { children: ReactNode; tone?: string }) {
   return <p className={`font-titre text-sm font-semibold uppercase tracking-[0.22em] ${tone}`}>{children}</p>;
 }
 
-/** Titre de section de la maquette : centré, souligné d'un petit trait coloré. */
-function SectionTitle({ children, bar, id }: { children: ReactNode; bar: string; id?: string }) {
+function SectionTitle({ children, id }: { children: ReactNode; id: string }) {
   return (
-    <div className="text-center">
-      <h2 id={id} className="font-titre text-3xl font-bold leading-tight text-marine sm:text-4xl">
-        {children}
-      </h2>
-      <span className={`mx-auto mt-2.5 block h-1.5 w-16 rounded-full ${bar}`} aria-hidden />
-    </div>
+    <h2 id={id} className="text-center font-titre text-3xl font-bold leading-tight text-marine sm:text-4xl">
+      {children}
+    </h2>
   );
 }
 
@@ -52,7 +48,7 @@ export function CategoryTiles() {
   return (
     <section aria-labelledby="titre-categories" className="bg-white px-4 pb-12 pt-12 sm:px-8 sm:pb-14 sm:pt-14">
       <div className="mx-auto max-w-6xl">
-        <SectionTitle id="titre-categories" bar="bg-jaune-vif">
+        <SectionTitle id="titre-categories">
           Découvrez <span className="text-rose-vif">nos catégories</span>
         </SectionTitle>
         <ul className="mt-8 grid grid-cols-2 gap-3 sm:mt-10 sm:gap-5 lg:grid-cols-4">
@@ -69,14 +65,11 @@ export function CategoryTiles() {
                   sizes="(min-width: 1024px) 270px, 50vw"
                   className="object-cover object-top transition duration-500 group-hover:scale-105"
                 />
-                <span className={`absolute inset-x-2 bottom-2 flex items-center gap-2 rounded-full py-1.5 pl-2.5 pr-1.5 text-marine shadow-md shadow-black/10 sm:inset-x-3 sm:bottom-3 sm:gap-2.5 sm:py-2 sm:pl-3.5 ${pill}`}>
+                <span className={`absolute inset-x-2 bottom-2 flex items-center gap-2 rounded-full px-2.5 py-1.5 text-marine shadow-md shadow-black/10 sm:inset-x-3 sm:bottom-3 sm:gap-2.5 sm:px-3.5 sm:py-2 ${pill}`}>
                   <Icon className="hidden size-7 shrink-0 sm:block" aria-hidden />
                   <span className="min-w-0 flex-1 leading-tight">
                     <span className="block font-titre text-[15px] font-bold sm:text-[17px]">{label}</span>
                     {ages && <span className="block text-xs font-semibold sm:text-sm">{ages}</span>}
-                  </span>
-                  <span className="grid size-8 shrink-0 place-items-center rounded-full bg-white text-marine transition group-hover:translate-x-0.5 sm:size-9">
-                    <ArrowRight className="size-4 sm:size-[18px]" aria-hidden />
                   </span>
                 </span>
               </Link>
@@ -92,20 +85,16 @@ export function CategoryTiles() {
 
 /** Les quatre derniers articles disponibles. À placer sous <Suspense>. */
 export async function NewArrivals() {
-  const products = (await getCatalogue({ limit: 24 })).filter((p) => stockOf(p) > 0).slice(0, 4);
+  const products = (await getCatalogue({ limit: 24 })).filter((p) => p.demo || stockOf(p) > 0).slice(0, 4);
   return (
     <section id="nouveautes" aria-labelledby="titre-nouveautes" className="scroll-mt-20 bg-white px-4 pb-12 sm:px-8 sm:pb-14">
       <div className="mx-auto max-w-6xl">
         <div className="flex items-end justify-between gap-4">
-          <div>
-            <h2 id="titre-nouveautes" className="font-titre text-3xl font-bold leading-tight text-marine sm:text-4xl">
-              Nouveautés
-            </h2>
-            <span className="mt-2.5 block h-1.5 w-14 rounded-full bg-rose-vif" aria-hidden />
-          </div>
-          <Link href="/catalogue" className="mb-2 inline-flex items-center gap-1.5 font-extrabold text-[#c81d70] transition hover:gap-2.5">
+          <h2 id="titre-nouveautes" className="font-titre text-3xl font-bold leading-tight text-marine sm:text-4xl">
+            Nouveautés
+          </h2>
+          <Link href="/catalogue" className="font-extrabold text-[#c81d70] hover:underline">
             Voir tout
-            <ArrowRight className="size-5" aria-hidden />
           </Link>
         </div>
 
@@ -173,32 +162,44 @@ const STEPS = [
   },
 ];
 
+/**
+ * « Comment commander ? » : un petit film muet de motion design (vertical sur téléphone, horizontal sur grand
+ * écran), en bandeau pleine largeur. Le parcours en quatre étapes reste dans la page en texte : lu par les
+ * lecteurs d'écran (le film leur est masqué) et affiché à la place du film si l'appareil demande moins d'animations.
+ */
 export function HowToOrder() {
   return (
-    <section id="commander" aria-labelledby="titre-commander" className="scroll-mt-20 bg-white px-4 py-6 sm:px-8">
-      <div className="mx-auto max-w-6xl rounded-[2rem] bg-rose-pale px-5 py-10 sm:px-10 sm:py-12">
-        <SectionTitle id="titre-commander" bar="bg-rose-vif">
-          Comment commander ?
-        </SectionTitle>
-        <ol className="mt-10 grid grid-cols-1 gap-9 sm:grid-cols-2 lg:grid-cols-4 lg:gap-8">
-          {STEPS.map(({ icon: Icon, title, text, tile, badge }, i) => (
-            <li key={title} className="relative flex items-start gap-4 sm:block">
-              <span className={`grid size-14 shrink-0 place-items-center rounded-2xl shadow-sm sm:mx-auto sm:size-18 ${tile}`}>
-                <Icon className="size-7 sm:size-9" strokeWidth={1.75} aria-hidden />
-              </span>
-              {i < STEPS.length - 1 && (
-                <ArrowRight className="absolute -right-6 top-6 hidden size-6 text-marine/70 lg:block" strokeWidth={1.75} aria-hidden />
-              )}
-              <div className="min-w-0">
-                <h3 className="flex items-center gap-2.5 font-titre text-lg font-bold leading-tight text-marine sm:mt-5">
-                  <span className={`grid size-8 shrink-0 place-items-center rounded-full text-base ${badge}`}>{i + 1}</span>
-                  {title}
-                </h3>
-                <p className="mt-2 text-[15px] leading-relaxed text-encre/80">{text}</p>
-              </div>
-            </li>
-          ))}
-        </ol>
+    <section id="commander" aria-labelledby="titre-commander" className="relative z-10 scroll-mt-20 bg-white">
+      <HowToOrderFilm steps={STEPS.map(({ title, text }) => ({ title, text }))}>
+        <SectionTitle id="titre-commander">Comment commander ?</SectionTitle>
+      </HowToOrderFilm>
+      <div className="sr-only motion-reduce:not-sr-only">
+        <div className="mx-auto max-w-6xl px-4 pb-12 sm:px-8 sm:pb-14">
+          <ol className="mx-auto grid max-w-xl grid-cols-1 gap-8 lg:max-w-none lg:grid-cols-4 lg:gap-6">
+            {STEPS.map(({ icon: Icon, title, text, tile, badge }, i) => (
+              <li key={title} className="relative flex items-start gap-5 lg:flex-col lg:items-center lg:text-center">
+                {i < STEPS.length - 1 && (
+                  <span
+                    aria-hidden
+                    className="absolute -bottom-6 left-[27px] top-16 border-l-2 border-dashed border-marine/20 lg:bottom-auto lg:left-[calc(50%+3rem)] lg:top-9 lg:w-[calc(100%-4.5rem)] lg:border-l-0 lg:border-t-2"
+                  />
+                )}
+                <span className={`relative grid size-14 shrink-0 place-items-center rounded-full lg:size-18 ${tile}`}>
+                  <Icon className="size-7 lg:size-8" strokeWidth={1.75} aria-hidden />
+                  <span
+                    className={`absolute -right-1 -top-1 grid size-6 place-items-center rounded-full font-titre text-[13px] font-bold ring-[3px] ring-white lg:size-7 lg:text-sm ${badge}`}
+                  >
+                    {i + 1}
+                  </span>
+                </span>
+                <div className="min-w-0 pt-1.5 lg:pt-0">
+                  <h3 className="font-titre text-lg font-bold leading-tight text-marine lg:mt-5">{title}</h3>
+                  <p className="mt-1.5 text-[15px] leading-relaxed text-encre/80 lg:mx-auto lg:max-w-60">{text}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
       </div>
     </section>
   );
@@ -276,7 +277,6 @@ function BannerCopy({ kind, placeholder = false }: { kind: keyof typeof BANNER; 
           className="inline-flex items-center gap-2 rounded-full bg-jaune-vif px-6 py-3.5 font-extrabold text-marine shadow-lg shadow-black/15 transition hover:brightness-105"
         >
           {b.cta.label}
-          <ArrowRight className="size-5" aria-hidden />
         </Link>
         <Link
           href="/catalogue"

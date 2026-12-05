@@ -3,7 +3,6 @@
 import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { ArrowRight, Pause, Play } from "lucide-react";
 import accessoires from "../../../public/accueil/hero-accessoires.webp";
 import enfants from "../../../public/accueil/hero-enfants.webp";
 import facade from "../../../public/boutique/facade-jour.webp";
@@ -25,8 +24,8 @@ const SLIDES: Slide[] = [
     eyebrow: "Mode enfant",
     title: (
       <>
-        Des tenues <br className="hidden lg:inline" />
-        stylées pour <span className="text-jaune-vif lg:block">vos enfants</span>
+        Bienvenue chez <br className="hidden lg:inline" />
+        Lapoopyy Store
       </>
     ),
     text: "Vêtements, chaussures et accessoires de qualité, de 0 à 12 ans.",
@@ -42,7 +41,7 @@ const SLIDES: Slide[] = [
         Ils grandissent, <span className="text-jaune-vif lg:block">leur style aussi</span>
       </>
     ),
-    text: "Robes, sweats, jeans : des articles importés, souvent en un seul exemplaire.",
+    text: "Robes, sweats, jeans : des articles importés, pièces uniques.",
     cta: { href: "/#nouveautes", label: "Voir les nouveautés" },
     image: enfants,
     position: "object-[72%_50%] lg:object-[50%_18%]",
@@ -72,17 +71,16 @@ function subscribeReduced(onChange: () => void) {
 }
 
 /**
- * Bandeau de l'accueil (maquette) : trois images qui défilent, le texte à gauche.
- * Défilement automatique, suspendu au survol, au clavier et par le bouton pause ; jamais si l'appareil demande moins
- * d'animations (sauf si la personne relance). Sur téléphone : l'image au-dessus, le texte dessous.
+ * Bandeau de l'accueil (maquette) : trois images qui défilent, le texte à gauche, posé sur l'image sans voile
+ * (une ombre douce sous le texte le garde lisible). Défilement automatique, suspendu au survol et au clavier ;
+ * jamais si l'appareil demande moins d'animations. Sur téléphone : l'image au-dessus, le texte dessous.
  */
 export function HeroCarousel() {
   const [index, setIndex] = useState(0);
-  const [choice, setChoice] = useState<"auto" | "on" | "off">("auto");
   const [held, setHeld] = useState(false);
   const reduced = useSyncExternalStore(subscribeReduced, () => window.matchMedia(REDUCED).matches, () => false);
   const touchX = useRef<number | null>(null);
-  const running = choice === "on" || (choice === "auto" && !reduced);
+  const running = !reduced;
 
   useEffect(() => {
     if (!running || held) return;
@@ -120,7 +118,6 @@ export function HeroCarousel() {
             ) : (
               <Image src={s.image} alt="" fill sizes="100vw" className={`object-cover ${s.position}`} />
             )}
-            <div className="absolute inset-0 hidden bg-[linear-gradient(90deg,rgba(9,17,40,0.86)_0%,rgba(9,17,40,0.6)_30%,rgba(9,17,40,0.08)_56%,rgba(9,17,40,0)_70%)] lg:block" />
           </div>
         ))}
         <span className="absolute -left-12 -top-12 size-28 rounded-full bg-jaune-vif lg:-left-16 lg:-top-16 lg:size-40" aria-hidden />
@@ -137,7 +134,7 @@ export function HeroCarousel() {
                 aria-roledescription="diapositive"
                 aria-label={`${i + 1} sur ${SLIDES.length}`}
                 inert={i !== index}
-                className={`[grid-area:1/1] transition duration-500 ${i === index ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-2 opacity-0"}`}
+                className={`[grid-area:1/1] transition duration-500 lg:[text-shadow:0_1px_3px_rgb(0_0_0/0.55),0_2px_18px_rgb(0_0_0/0.45)] ${i === index ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-2 opacity-0"}`}
               >
                 <p className="font-titre text-sm font-semibold uppercase tracking-[0.25em] text-white/90">{s.eyebrow}</p>
                 <h2 className="mt-3 max-w-lg font-titre text-[2.1rem] font-bold leading-[1.05] text-white sm:text-5xl lg:max-w-md lg:text-[2.9rem] xl:text-[3.5rem]">
@@ -146,10 +143,9 @@ export function HeroCarousel() {
                 <p className="mt-4 max-w-md text-white/85 lg:max-w-sm lg:text-[17px]">{s.text}</p>
                 <Link
                   href={s.cta.href}
-                  className="mt-6 inline-flex items-center gap-2 rounded-full bg-jaune-vif px-6 py-3.5 font-extrabold text-marine shadow-lg shadow-black/20 transition hover:brightness-105"
+                  className="mt-6 inline-flex items-center gap-2 rounded-full bg-jaune-vif px-6 py-3.5 font-extrabold text-marine shadow-lg shadow-black/20 transition [text-shadow:none] hover:brightness-105"
                 >
                   {s.cta.label}
-                  <ArrowRight className="size-5" aria-hidden />
                 </Link>
               </div>
             ))}
@@ -168,14 +164,6 @@ export function HeroCarousel() {
                 <span className={`block size-3 rounded-full transition ${i === index ? "bg-rose-vif" : "bg-white/75 hover:bg-white"}`} />
               </button>
             ))}
-            <button
-              type="button"
-              onClick={() => setChoice(running ? "off" : "on")}
-              aria-label={running ? "Mettre le défilement en pause" : "Relancer le défilement"}
-              className="ml-2 grid size-7 place-items-center rounded-full text-white/75 transition hover:bg-white/10 hover:text-white"
-            >
-              {running ? <Pause className="size-3.5 fill-current" aria-hidden /> : <Play className="size-3.5 fill-current" aria-hidden />}
-            </button>
           </div>
         </div>
       </div>
@@ -186,14 +174,14 @@ export function HeroCarousel() {
 }
 
 /**
- * La façade : sur grand écran, la photo nette à droite (fondue à gauche) sur sa propre miniature floutée et assombrie ;
+ * La façade : sur grand écran, la photo nette à droite (fondue à gauche) sur sa propre miniature floutée ;
  * sur téléphone, la photo entière. À l'arrivée, elle recule depuis la porte.
  */
 function Facade() {
   return (
     <>
       <div
-        className="absolute inset-0 hidden scale-110 bg-cover bg-center blur-2xl brightness-50 lg:block"
+        className="absolute inset-0 hidden scale-110 bg-cover bg-center blur-2xl lg:block"
         style={{ backgroundImage: `url(${facade.blurDataURL})` }}
       />
       <div className="absolute inset-0 overflow-hidden lg:left-auto">
@@ -202,6 +190,7 @@ function Facade() {
           alt=""
           loading="eager"
           fetchPriority="high"
+          data-facade=""
           sizes="(min-width: 1024px) 66vw, 100vw"
           className="size-full origin-[45%_58%] animate-recul object-cover lg:w-auto lg:max-w-none lg:mask-[linear-gradient(90deg,transparent,#000_26%)]"
         />

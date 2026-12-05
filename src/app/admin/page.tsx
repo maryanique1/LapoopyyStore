@@ -143,6 +143,7 @@ async function AdminDashboard({ searchParams }: Pick<PageProps<"/admin">, "searc
   return (
     <>
       <PageHeader
+        variant="admin"
         title="Tableau de bord"
         subtitle={
           <>
@@ -167,7 +168,7 @@ async function AdminDashboard({ searchParams }: Pick<PageProps<"/admin">, "searc
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5 [&>*:last-child]:col-span-2 lg:[&>*:last-child]:col-span-1">
+      <div className="grid grid-cols-2 gap-3 @min-[38rem]:grid-cols-3 @min-[58rem]:grid-cols-5">
         <KpiTile
           icon={<Inbox />}
           tone="rose"
@@ -209,9 +210,8 @@ async function AdminDashboard({ searchParams }: Pick<PageProps<"/admin">, "searc
         />
       </div>
 
-      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div className="mt-5 grid gap-5 @min-[52rem]:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]">
         <Card
-          className="lg:col-span-2"
           title="À traiter en priorité"
           subtitle="Captures de paiement dans l'ordre d'arrivée, puis clients à contacter"
           action={pending.length > 0 ? <CardLink href="/admin/commandes?statut=a_traiter">Tout voir</CardLink> : undefined}
@@ -223,10 +223,10 @@ async function AdminDashboard({ searchParams }: Pick<PageProps<"/admin">, "searc
           ) : (
             <ul className="-my-2 divide-y divide-ligne">
               {pending.map((o) => (
-                <li key={o.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+                <li key={o.id} className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 py-3 @min-[64rem]:grid-cols-[auto_minmax(0,1fr)_auto]">
                   <Avatar name={o.contact_name} />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-extrabold text-encre">
+                    <p className="wrap-break-word font-extrabold text-marine">
                       {o.contact_name} <span className="font-bold text-gris">· {o.number}</span>
                     </p>
                     <p className="text-sm text-gris">
@@ -236,16 +236,18 @@ async function AdminDashboard({ searchParams }: Pick<PageProps<"/admin">, "searc
                         : `commandé ${formatRelative(o.created_at, now.getTime())}`}
                     </p>
                   </div>
-                  <StatusBadge status={o.status} />
-                  <a
-                    href={whatsappLink(o.contact_phone, `Bonjour ${o.contact_name}, c'est Lapoopyy Store au sujet de votre commande ${o.number}.`)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-full bg-vert-pale px-3 py-1.5 text-sm font-extrabold text-vert-fonce hover:bg-vert/30"
-                  >
-                    <MessageCircle className="size-4" aria-hidden />
-                    WhatsApp
-                  </a>
+                  <div className="col-start-2 flex flex-wrap items-center gap-2 @min-[64rem]:col-start-auto">
+                    <StatusBadge status={o.status} />
+                    <a
+                      href={whatsappLink(o.contact_phone, `Bonjour ${o.contact_name}, c'est Lapoopyy Store au sujet de votre commande ${o.number}.`)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-vert-pale px-3 py-1.5 text-sm font-extrabold text-vert-fonce hover:bg-vert/30"
+                    >
+                      <MessageCircle className="size-4" aria-hidden />
+                      WhatsApp
+                    </a>
+                  </div>
                 </li>
               ))}
             </ul>
@@ -285,9 +287,8 @@ async function AdminDashboard({ searchParams }: Pick<PageProps<"/admin">, "searc
         </Card>
       </div>
 
-      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div className="mt-5 grid gap-5 @min-[52rem]:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]">
         <Card
-          className="lg:col-span-2"
           title="Chiffre d'affaires · 14 derniers jours"
           subtitle={`Paiements vérifiés et ventes en boutique · total depuis l'ouverture ${formatFcfa(
             Number(s.revenue_online) + Number(s.revenue_shop),
@@ -332,9 +333,8 @@ async function AdminDashboard({ searchParams }: Pick<PageProps<"/admin">, "searc
         </Card>
       </div>
 
-      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div className="mt-5 grid gap-5 @min-[62rem]:grid-cols-[minmax(0,2.25fr)_minmax(0,1fr)]">
         <Card
-          className="lg:col-span-2"
           title="Dernières commandes"
           action={latest.length > 0 ? <CardLink href="/admin/commandes">Toutes les commandes</CardLink> : undefined}
         >

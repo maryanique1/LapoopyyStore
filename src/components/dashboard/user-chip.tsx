@@ -10,7 +10,8 @@ export async function UserChip() {
   return (
     <Link
       href={`${homeOf(user.role)}/profil`}
-      className="flex items-center gap-3 rounded-2xl p-1 transition hover:bg-white md:bg-white md:pr-4 md:ring-1 md:ring-ligne"
+      className="flex shrink-0 items-center gap-2 rounded-xl p-1 transition hover:bg-creme md:pr-3 md:ring-1 md:ring-ligne"
+      aria-label={`Mon profil · ${name}`}
       title="Mon profil"
     >
       <Avatar name={name} />
@@ -23,5 +24,5 @@ export async function UserChip() {
 }
 
 export function UserChipSkeleton() {
-  return <div className="size-11 rounded-full bg-white ring-1 ring-ligne md:h-12 md:w-48 md:rounded-2xl" aria-hidden />;
+  return <div className="size-12 rounded-xl bg-creme ring-1 ring-ligne md:w-40" aria-hidden />;
 }

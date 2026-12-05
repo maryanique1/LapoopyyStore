@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { ArrowLeft, ArrowRight, ShoppingBag, Shirt } from "lucide-react";
+import { ArrowLeft, ShoppingBag, Shirt } from "lucide-react";
 import { requireClient } from "@/lib/auth/session";
 import { coverPath, getAvailability } from "@/lib/catalogue-data";
 import { photoMiniUrl } from "@/lib/catalogue";
@@ -110,7 +110,6 @@ async function Checkout({ searchParams }: Pick<PageProps<"/commander">, "searchP
             className="mt-7 inline-flex items-center gap-2 rounded-full bg-jaune px-6 py-3.5 font-extrabold text-encre shadow-md transition hover:brightness-95"
           >
             Voir le catalogue
-            <ArrowRight className="size-5" aria-hidden />
           </Link>
         </div>
       </section>

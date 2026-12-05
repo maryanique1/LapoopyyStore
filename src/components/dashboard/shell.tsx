@@ -24,34 +24,28 @@ export function DashboardShell({
   topbar: ReactNode;
   children: ReactNode;
 }) {
+  const isAdmin = homeHref === "/admin";
   const sidebar = (
     <>
-      <div className="flex items-center gap-3 px-6 pb-4 pt-6">
-        <Link href={homeHref} className="shrink-0" aria-label={`Lapoopyy Store, ${space}`}>
-          <Image src={logo} alt="" className="h-12 w-auto" priority />
+      <div className="flex min-h-22 items-center gap-3 border-b border-ligne px-5 pr-14 group-data-[dashboard=admin]/dashboard:border-white/12 lg:pr-5">
+        <Link href={homeHref} className="grid size-11 shrink-0 place-items-center rounded-xl bg-white ring-1 ring-ligne group-data-[dashboard=admin]/dashboard:ring-0" aria-label={`Lapoopyy Store, ${space}`}>
+          <Image src={logo} alt="" className="h-8 w-auto" preload />
         </Link>
-        <span className="rounded-full bg-ciel-pale px-2.5 py-1 text-xs font-extrabold uppercase tracking-wide text-ciel-fonce">
-          {space}
-        </span>
+        <div className="min-w-0">
+          <p className="font-titre text-lg leading-tight font-semibold">Lapoopyy Store</p>
+          <p className="text-xs font-bold text-gris group-data-[dashboard=admin]/dashboard:text-white/65">{space}</p>
+        </div>
       </div>
-      <div className="mx-6 flex h-1 overflow-hidden rounded-full" aria-hidden>
-        <span className="flex-1 bg-jaune" />
-        <span className="flex-1 bg-ciel" />
-        <span className="flex-1 bg-rose" />
-        <span className="flex-1 bg-vert" />
-      </div>
-      <nav className="flex-1 space-y-6 overflow-y-auto px-4 py-6" aria-label={space}>
+      <nav className="min-h-0 flex-1 space-y-5 overflow-y-auto px-3 py-5" aria-label={space}>
         {nav}
       </nav>
-      <div className="border-t border-ligne p-4">
+      <div className="border-t border-ligne p-3 group-data-[dashboard=admin]/dashboard:border-white/12">
         <form action={signOut}>
           <button
             type="submit"
-            className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 text-[15px] font-bold text-rose-fonce transition hover:bg-rose-pale"
+            className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-bold text-rose-fonce transition hover:bg-rose-pale group-data-[dashboard=admin]/dashboard:text-white/85 group-data-[dashboard=admin]/dashboard:hover:bg-white/10"
           >
-            <span className="grid size-8 place-items-center rounded-xl bg-rose-pale">
-              <LogOut className="size-[18px]" aria-hidden />
-            </span>
+            <LogOut className="size-[18px] shrink-0" aria-hidden />
             Déconnexion
           </button>
         </form>
@@ -60,23 +54,27 @@ export function DashboardShell({
   );
 
   return (
-    <div className="min-h-dvh flex-1 bg-creme lg:pl-72">
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-72 flex-col border-r border-ligne bg-white lg:flex">
+    <div data-dashboard={isAdmin ? "admin" : "client"} className="group/dashboard min-w-0 min-h-dvh flex-1 bg-creme data-[dashboard=admin]:bg-[#f5f7fb] lg:pl-60">
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col border-r border-ligne bg-white group-data-[dashboard=admin]/dashboard:border-marine group-data-[dashboard=admin]/dashboard:bg-marine group-data-[dashboard=admin]/dashboard:text-white lg:flex">
         {sidebar}
       </aside>
 
       {/* Pas de flou d'arrière-plan ici : il enfermerait le tiroir du menu (position fixed) dans la barre. */}
-      <header className="sticky top-0 z-30 border-b border-ligne/80 bg-creme/95">
-        <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-6 lg:h-20 lg:px-8">
+      <header className="sticky top-0 z-30 border-b border-ligne bg-white">
+        <a href="#dashboard-content" className="sr-only z-40 rounded-lg bg-white px-4 py-2 font-bold focus:not-sr-only focus:absolute focus:top-2 focus:left-4">
+          Aller au contenu
+        </a>
+        <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-6 lg:px-8">
           <MobileNav label={`Menu ${space}`}>{sidebar}</MobileNav>
-          <Link href={homeHref} className="shrink-0 lg:hidden" aria-label={`Lapoopyy Store, ${space}`}>
-            <Image src={logo} alt="" className="h-9 w-auto" />
+          <Link href={homeHref} className="flex min-w-0 items-center gap-2 font-bold text-marine lg:hidden" aria-label={`Lapoopyy Store, ${space}`}>
+            <Image src={logo} alt="" className="h-8 w-auto shrink-0" />
+            <span className="hidden truncate min-[360px]:inline sm:hidden">{space}</span>
           </Link>
           {topbar}
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</main>
+      <main id="dashboard-content" tabIndex={-1} className="@container mx-auto w-full max-w-7xl scroll-mt-20 px-4 py-5 sm:px-6 sm:py-7 lg:px-8">{children}</main>
     </div>
   );
 }
@@ -85,7 +83,7 @@ export function DashboardShell({
 export function NavSection({ label, children }: { label?: string; children: ReactNode }) {
   return (
     <div>
-      {label && <p className="mb-2 px-3.5 text-xs font-extrabold uppercase tracking-[0.12em] text-gris/80">{label}</p>}
+      {label && <p className="mb-2 px-3 text-[11px] font-extrabold uppercase tracking-wider text-gris group-data-[dashboard=admin]/dashboard:text-white/65">{label}</p>}
       <div className="space-y-1">{children}</div>
     </div>
   );

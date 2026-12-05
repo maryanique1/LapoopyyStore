@@ -4,7 +4,6 @@ import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { ArrowRight } from "lucide-react";
 
 export type SiteLink = { href: string; label: string };
 export type MenuCategory = { slug: string; label: string; ages: string | null; image: StaticImageData };
@@ -32,7 +31,7 @@ function ActiveLinks(props: { links: SiteLink[]; categories: MenuCategory[] }) {
   return <Links {...props} pathname={pathname} />;
 }
 
-const ITEM = "group relative inline-flex items-center rounded-lg px-[0.53em] py-2 text-marine";
+const ITEM = "group relative inline-flex items-center rounded-lg px-[0.6em] py-2 text-marine";
 
 function Links({ links, categories, pathname }: { links: SiteLink[]; categories: MenuCategory[]; pathname: string | null }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -80,7 +79,7 @@ function ItemLabel({ label, strong, chevron = null }: { label: string; strong: b
       </span>
       {chevron}
       <span
-        className={`absolute inset-x-0 top-[calc(100%+0.47em)] h-[0.27em] origin-left rounded-full bg-rose-vif transition-transform duration-200 ${
+        className={`absolute inset-x-0 top-[calc(100%+0.5em)] h-[0.2em] origin-left rounded-full bg-rose-vif transition-transform duration-200 ${
           strong ? "scale-x-100" : "scale-x-0 group-hover:scale-x-100"
         }`}
         aria-hidden
@@ -167,7 +166,6 @@ function ProductsMenu({
             className="flex items-center justify-between rounded-2xl px-3 py-3 font-titre text-lg font-semibold text-marine transition hover:bg-creme"
           >
             Tous nos produits
-            <ArrowRight className="size-5 text-rose-vif" aria-hidden />
           </Link>
           <ul className="mt-1 space-y-0.5 border-t border-ligne pt-2">
             {categories.map((c) => (

@@ -14,7 +14,7 @@ type NavLinkProps = {
 };
 
 /**
- * Lien du menu latéral : surligné en jaune quand on est sur sa page (ou une sous-page).
+ * Lien du menu latéral surligné quand on est sur sa page (ou une sous-page).
  * L'adresse courante n'est connue qu'à la requête sur les pages à paramètre (fiche d'un article) :
  * le lien s'affiche d'abord non surligné, puis se met à jour.
  */
@@ -37,15 +37,13 @@ function NavLinkView({ href, icon, children, badge, active }: NavLinkProps & { a
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`group flex items-center gap-3 rounded-2xl px-3.5 py-2.5 text-[15px] font-bold transition ${
-        active ? "bg-jaune text-encre shadow-sm shadow-jaune/50" : "text-encre/75 hover:bg-jaune-pale hover:text-encre"
+      className={`flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-sm font-bold transition ${
+        active
+          ? "bg-jaune-pale text-marine group-data-[dashboard=admin]/dashboard:bg-jaune"
+          : "text-encre/80 hover:bg-creme group-data-[dashboard=admin]/dashboard:text-white/80 group-data-[dashboard=admin]/dashboard:hover:bg-white/10 group-data-[dashboard=admin]/dashboard:hover:text-white"
       }`}
     >
-      <span
-        className={`grid size-8 shrink-0 place-items-center rounded-xl transition [&>svg]:size-[18px] ${
-          active ? "bg-white/70 text-encre" : "bg-creme text-gris group-hover:bg-white group-hover:text-encre"
-        }`}
-      >
+      <span aria-hidden className="grid size-5 shrink-0 place-items-center [&>svg]:size-[18px]">
         {icon}
       </span>
       <span className="flex-1 truncate">{children}</span>
@@ -111,14 +109,14 @@ function MobileNavInner({ children, label = "Menu" }: { children: ReactNode; lab
           role="dialog"
           aria-modal="true"
           aria-label={label}
-          className={`absolute inset-y-0 left-0 flex w-[min(20rem,86vw)] flex-col bg-white shadow-2xl transition-transform duration-300 ${
+          className={`absolute inset-y-0 left-0 flex w-[min(19rem,90vw)] flex-col bg-white shadow-2xl transition-transform duration-300 group-data-[dashboard=admin]/dashboard:bg-marine group-data-[dashboard=admin]/dashboard:text-white ${
             open ? "translate-x-0" : "-translate-x-full"
           }`}
         >
           <button
             type="button"
             onClick={() => setOpen(false)}
-            className="absolute right-3 top-4 grid size-10 place-items-center rounded-xl text-gris hover:bg-creme hover:text-encre"
+            className="absolute right-3 top-6 grid size-10 place-items-center rounded-xl text-gris hover:bg-creme hover:text-encre group-data-[dashboard=admin]/dashboard:text-white group-data-[dashboard=admin]/dashboard:hover:bg-white/10"
           >
             <X className="size-5" aria-hidden />
             <span className="sr-only">Fermer le menu</span>

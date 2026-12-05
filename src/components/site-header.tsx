@@ -36,7 +36,7 @@ export function SiteHeader() {
           <StoreWordmark />
         </Link>
 
-        <nav aria-label="Navigation principale" className="ml-[0.9em] hidden items-center text-[15px] md:flex lg:text-[17px]">
+        <nav aria-label="Navigation principale" className="ml-3 hidden items-center text-sm md:flex lg:ml-5">
           <SiteNavLinks links={SITE_LINKS} categories={MENU_CATEGORIES} />
         </nav>
 

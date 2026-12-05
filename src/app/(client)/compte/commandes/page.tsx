@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { ChevronRight, Info, Package, ShoppingBag, Store, Truck } from "lucide-react";
+import { Info, Package, ShoppingBag, Store, Truck } from "lucide-react";
 import { PageSkeleton } from "@/components/dashboard/skeleton";
 import { ButtonLink, Card, EmptyState, PageHeader, StatusBadge } from "@/components/dashboard/ui";
 import { requireClient } from "@/lib/auth/session";
@@ -77,23 +77,24 @@ async function MyOrders() {
             <Card key={o.id} padded={false}>
               <Link
                 href={`/compte/commandes/${o.id}`}
-                className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-t-3xl border-b border-ligne px-5 py-4 transition hover:bg-creme/60 sm:px-6"
+                className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 rounded-t-2xl border-b border-ligne px-5 py-4 transition hover:bg-ciel-pale/50 sm:px-6 @min-[36rem]:grid-cols-[auto_minmax(0,1fr)_auto]"
               >
-                <span className="grid size-11 place-items-center rounded-2xl bg-ciel-pale text-ciel-fonce">
+                <span className="grid size-10 place-items-center rounded-xl bg-ciel-pale text-ciel-fonce">
                   <Package className="size-5" aria-hidden />
                 </span>
-                <div className="min-w-0 flex-1">
-                  <p className="font-titre text-lg font-bold text-encre">Commande {o.number}</p>
-                  <p className="text-sm text-gris">Passée le {formatDateTime(o.created_at)}</p>
+                <div className="min-w-0">
+                  <p className="font-titre text-lg font-semibold wrap-break-word text-marine">Commande {o.number}</p>
+                  <p className="text-xs text-gris sm:text-sm">Passée le {formatDateTime(o.created_at)}</p>
                 </div>
-                <StatusBadge status={o.status} audience="client" />
-                <ChevronRight className="size-5 text-gris" aria-hidden />
+                <span className="col-start-2 row-start-2 @min-[36rem]:col-start-3 @min-[36rem]:row-start-1">
+                  <StatusBadge status={o.status} audience="client" />
+                </span>
               </Link>
               <ul className="divide-y divide-ligne px-5 sm:px-6">
                 {o.order_items.map((i) => (
                   <li key={i.id} className="flex items-center gap-3 py-3 text-sm">
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-bold text-encre">{i.product_name}</span>
+                      <span className="block wrap-break-word font-bold text-encre">{i.product_name}</span>
                       {i.size && <span className="text-gris">{i.size}</span>}
                     </span>
                     <span className="whitespace-nowrap text-gris tabular-nums">
@@ -102,7 +103,7 @@ async function MyOrders() {
                   </li>
                 ))}
               </ul>
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-b-3xl bg-creme/70 px-5 py-4 sm:px-6">
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-b-2xl border-t border-ligne bg-creme/70 px-5 py-4 sm:px-6">
                 <span className="inline-flex items-center gap-2 text-sm text-gris">
                   <Truck className="size-4" aria-hidden />
                   {DELIVERY_LABEL[o.delivery_mode] ?? o.delivery_mode}

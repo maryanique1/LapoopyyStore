@@ -47,6 +47,20 @@
       transform: scale(1);
     }
   }
+
+  /* Écran de chargement de l'accueil : s'efface de lui-même au bout de 8 s si le JavaScript ne prend jamais la main. */
+  --animate-secours: secours 0.7s ease 8s forwards;
+  @keyframes secours {
+    to {
+      opacity: 0;
+      visibility: hidden;
+    }
+  }
+}
+
+/* Tant que l'écran « On allume la boutique… » est affiché, la façade attend pour reculer. */
+:root:has([data-chargement]) .animate-recul {
+  animation-play-state: paused;
 }
 
 html {

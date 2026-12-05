@@ -1,6 +1,5 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowRight } from "lucide-react";
 import { ORDER_STATUS, type OrderStatus, type Tone } from "@/lib/format";
 
 // Pièces communes des tableaux de bord. Fonds pâles, texte foncé de la même couleur (contraste AA).
@@ -13,14 +12,29 @@ export const TONE: Record<Tone, { soft: string; text: string; dot: string }> = {
   neutre: { soft: "bg-[#f1eee9]", text: "text-gris", dot: "bg-gris/50" },
 };
 
-export function PageHeader({ title, subtitle, actions }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode }) {
+export function PageHeader({
+  title,
+  subtitle,
+  actions,
+  variant = "plain",
+}: {
+  title: ReactNode;
+  subtitle?: ReactNode;
+  actions?: ReactNode;
+  variant?: "plain" | "admin" | "client";
+}) {
+  const surface = {
+    plain: "border-b border-ligne pb-5",
+    admin: "rounded-3xl bg-marine bg-linear-to-br from-marine to-[#253868] p-5 text-white sm:p-7",
+    client: "rounded-3xl border border-ciel/20 bg-linear-to-br from-ciel-pale via-[#eff8ff] to-jaune-pale p-5 sm:p-7",
+  };
   return (
-    <div className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
+    <div className={`mb-5 flex flex-col gap-4 @min-[44rem]:flex-row @min-[44rem]:items-end @min-[44rem]:justify-between sm:mb-6 ${surface[variant]}`}>
       <div className="min-w-0">
-        <h1 className="font-titre text-3xl font-bold tracking-tight text-encre sm:text-[2.5rem] sm:leading-tight">{title}</h1>
-        {subtitle && <p className="mt-1 text-base text-gris">{subtitle}</p>}
+        <h1 className={`font-titre text-3xl leading-tight font-semibold wrap-break-word sm:text-[2.5rem] ${variant === "admin" ? "text-white" : "text-marine"}`}>{title}</h1>
+        {subtitle && <p className={`mt-1.5 max-w-xl text-sm sm:text-base ${variant === "admin" ? "text-white/80" : "text-gris"}`}>{subtitle}</p>}
       </div>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-2 @min-[44rem]:justify-end">{actions}</div>}
     </div>
   );
 }
@@ -40,7 +54,7 @@ export function ButtonLink({
 }) {
   const cls =
     variant === "primary"
-      ? "bg-jaune text-encre shadow-md shadow-jaune/40 hover:brightness-95"
+      ? "bg-jaune text-marine hover:brightness-95"
       : "bg-white text-encre ring-1 ring-ligne hover:bg-jaune-pale";
   const content = (
     <>
@@ -48,7 +62,7 @@ export function ButtonLink({
       {children}
     </>
   );
-  const className = `inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-extrabold transition ${cls}`;
+  const className = `inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-extrabold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ciel-fonce ${cls}`;
   return external ? (
     <a href={href} target="_blank" rel="noopener noreferrer" className={className}>
       {content}
@@ -76,11 +90,11 @@ export function Card({
   padded?: boolean;
 }) {
   return (
-    <section className={`rounded-3xl bg-white shadow-sm shadow-black/[0.03] ring-1 ring-ligne ${className}`}>
+    <section className={`min-w-0 rounded-2xl bg-white shadow-sm shadow-marine/5 ring-1 ring-ligne ${className}`}>
       {(title || action) && (
-        <div className="flex items-start justify-between gap-4 px-5 pt-5 sm:px-6 sm:pt-6">
+        <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 px-5 pt-5 sm:px-6 sm:pt-6">
           <div className="min-w-0">
-            {title && <h2 className="font-titre text-xl font-bold text-encre">{title}</h2>}
+            {title && <h2 className="font-titre text-xl font-semibold text-marine">{title}</h2>}
             {subtitle && <p className="mt-0.5 text-sm text-gris">{subtitle}</p>}
           </div>
           {action}
@@ -91,15 +105,14 @@ export function Card({
   );
 }
 
-/** Lien discret en haut à droite d'une carte : « Tout voir → ». */
+/** Lien discret en haut à droite d'une carte. */
 export function CardLink({ href, children }: { href: string; children: ReactNode }) {
   return (
     <Link
       href={href}
-      className="inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-sm font-bold text-ciel-fonce hover:bg-ciel-pale"
+      className="inline-flex min-h-8 items-center rounded-lg text-sm font-extrabold text-ciel-fonce hover:underline"
     >
       {children}
-      <ArrowRight className="size-4" aria-hidden />
     </Link>
   );
 }
@@ -124,20 +137,20 @@ export function KpiTile({
 }) {
   const t = TONE[tone];
   return (
-    <div className="flex min-w-0 flex-col rounded-3xl bg-white p-4 shadow-sm shadow-black/[0.03] ring-1 ring-ligne sm:p-5">
+    <div className="relative flex min-w-0 flex-col rounded-2xl bg-white p-3.5 shadow-sm shadow-marine/5 ring-1 ring-ligne sm:p-4">
       <div className="flex items-start justify-between gap-3">
-        <span className={`grid size-10 shrink-0 place-items-center rounded-2xl sm:size-12 ${t.soft} ${t.text} [&>svg]:size-5 sm:[&>svg]:size-6`}>
+        <span aria-hidden className={`grid size-9 shrink-0 place-items-center rounded-xl ${t.soft} ${t.text} [&>svg]:size-[18px]`}>
           {icon}
         </span>
         {href && (
-          <Link href={href} className={`-mr-1 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-sm font-bold ${t.text} hover:bg-creme`}>
+          <Link href={href} aria-label={`${hrefLabel} · ${label}`} className={`-mr-1 inline-flex min-h-8 min-w-8 items-center justify-center rounded-lg px-1 text-xs font-bold after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ciel-fonce ${t.text} hover:bg-creme`}>
             {hrefLabel}
           </Link>
         )}
       </div>
-      <p className="mt-3 text-[13px] font-bold text-gris sm:mt-4 sm:text-sm">{label}</p>
-      <p className="mt-1 font-titre text-xl font-bold leading-tight text-encre tabular-nums sm:text-[1.7rem]">{value}</p>
-      {hint && <p className="mt-1 text-[13px] text-gris sm:text-sm">{hint}</p>}
+      <p className="mt-3 text-sm font-bold text-gris">{label}</p>
+      <p className="mt-0.5 font-titre text-2xl leading-tight font-semibold wrap-break-word text-marine tabular-nums sm:text-[1.65rem]">{value}</p>
+      {hint && <p className="mt-1.5 text-xs leading-relaxed text-gris">{hint}</p>}
     </div>
   );
 }
@@ -207,11 +220,11 @@ export function Avatar({ name, size = "md" }: { name: string; size?: "sm" | "md"
 /** Tableau simple : en-têtes discrets, lignes séparées par un filet. Défile en largeur sur téléphone. */
 export function Table({ head, children, caption }: { head: ReactNode[]; children: ReactNode; caption?: string }) {
   return (
-    <div className="-mx-5 overflow-x-auto sm:-mx-6">
+    <div className="-mx-5 overflow-x-auto overscroll-x-contain rounded-b-2xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ciel-fonce sm:-mx-6" tabIndex={0} role={caption ? "region" : undefined} aria-label={caption}>
       <table className="w-full min-w-[640px] text-left text-sm">
         {caption && <caption className="sr-only">{caption}</caption>}
         <thead>
-          <tr className="border-y border-ligne bg-creme/70 text-xs font-extrabold uppercase tracking-wide text-gris">
+          <tr className="border-y border-ligne bg-[#f6f7fa] text-xs font-extrabold uppercase tracking-wide text-gris">
             {head.map((h, i) => (
               <th key={i} scope="col" className="whitespace-nowrap px-5 py-3 first:pl-5 sm:first:pl-6 last:pr-5 sm:last:pr-6">
                 {h}
@@ -219,7 +232,7 @@ export function Table({ head, children, caption }: { head: ReactNode[]; children
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-ligne">{children}</tbody>
+        <tbody className="divide-y divide-ligne [&>tr:hover]:bg-ciel-pale/30">{children}</tbody>
       </table>
     </div>
   );
