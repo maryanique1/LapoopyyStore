@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
-import { Check, Loader2, MessageCircle, Phone, Ruler, ShoppingBag, Zap } from "lucide-react";
+import { Check, Loader2, MessageCircle, Phone, Ruler, ShoppingCart } from "lucide-react";
 import { addToCart, type ActionState } from "@/lib/orders/actions";
 
 export type PanelVariant = {
   id: string;
   label: string;
+  /** Correspondance de la taille (guide des tailles) : « 116 – 122 cm · 6 – 7 ans », « Taille S · 6 ans »… */
+  hint?: string | null;
   measurements: string | null;
   available: number;
   blocked: boolean;
@@ -70,6 +72,7 @@ export function PurchasePanel({ slug, variants, viewer, whatsapp, phone, phoneDi
                     </span>
                   )}
                 </span>
+                {v.hint && <span className="text-sm font-semibold text-gris">{v.hint}</span>}
                 {v.measurements && (
                   <span className="flex items-center gap-1.5 text-sm text-gris">
                     <Ruler className="size-3.5 shrink-0" aria-hidden />
@@ -113,11 +116,10 @@ export function PurchasePanel({ slug, variants, viewer, whatsapp, phone, phoneDi
             onClick={(e) => {
               if (!selected) e.preventDefault();
             }}
-            className={`inline-flex flex-1 items-center justify-center gap-2 rounded-full px-6 py-4 font-extrabold transition ${
+            className={`inline-flex flex-1 items-center justify-center rounded-full px-6 py-4 font-extrabold transition ${
               selected ? "bg-encre text-white shadow-lg shadow-black/15 hover:bg-black" : "cursor-not-allowed bg-encre/30 text-white"
             }`}
           >
-            <Zap className="size-5" aria-hidden />
             Commander
           </Link>
         </div>
@@ -178,7 +180,7 @@ function AddButton({ disabled }: { disabled: boolean }) {
       disabled={disabled || pending}
       className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-jaune px-6 py-4 font-extrabold text-encre shadow-lg shadow-jaune/40 transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50"
     >
-      {pending ? <Loader2 className="size-5 animate-spin" aria-hidden /> : <ShoppingBag className="size-5" aria-hidden />}
+      {pending ? <Loader2 className="size-5 animate-spin" aria-hidden /> : <ShoppingCart className="size-5" aria-hidden />}
       Ajouter au panier
     </button>
   );

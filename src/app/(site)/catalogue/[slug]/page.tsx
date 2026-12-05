@@ -2,12 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowLeft, BadgeCheck, Store, Truck } from "lucide-react";
+import { BadgeCheck, Store, Truck } from "lucide-react";
 import { Gallery, type GalleryView } from "@/components/catalogue/gallery";
 import { ProductCard } from "@/components/catalogue/product-card";
 import { PurchasePanel } from "@/components/catalogue/purchase-panel";
+import { SizeGuide } from "@/components/catalogue/size-guide";
 import { getCurrentUser, isAdminRole } from "@/lib/auth/session";
-import { AUDIENCE_LABEL, photoMiniUrl, photoUrl, pieceMessage } from "@/lib/catalogue";
+import { AUDIENCE_LABEL, findCategory, photoMiniUrl, photoUrl, pieceMessage } from "@/lib/catalogue";
+import { sizeHint } from "@/lib/size-guide";
 import { coverPath, getAvailability, getPiece, getRelated, type CatalogueProduct } from "@/lib/catalogue-data";
 import { formatFcfa, whatsappLink } from "@/lib/format";
 import { getShopInfo } from "@/lib/shop";
@@ -54,6 +56,7 @@ async function ArticleView({ params }: Pick<PageProps<"/catalogue/[slug]">, "par
     return {
       id: v.id,
       label: [v.size, v.age_range && v.size !== v.age_range ? v.age_range : null].filter(Boolean).join(" · ") || "Taille unique",
+      hint: sizeHint(v.size),
       measurements: v.measurements,
       available: a?.available ?? v.stock_qty,
       blocked: a?.blocked ?? false,
@@ -61,16 +64,19 @@ async function ArticleView({ params }: Pick<PageProps<"/catalogue/[slug]">, "par
   });
   const free = variants.filter((v) => v.available > 0);
   const viewer = !user ? "visiteur" : isAdminRole(user.role) ? "equipe" : "client";
+  const category = findCategory(p.category);
+  // Guide des tailles : pour les vêtements (pas pour les chaussures et accessoires).
+  const guide = category && category.slug !== "chaussures-accessoires" ? <SizeGuide bebe={category.slug === "bebes"} /> : null;
 
   return (
-    <div className="bg-creme px-4 pb-24 pt-6 sm:px-8 sm:pt-10">
+    <div className="bg-creme px-4 pb-24 pt-6 sm:px-8 sm:pt-8">
       <div className="mx-auto max-w-6xl">
-        <nav aria-label="Fil d'Ariane" className="text-sm font-bold text-gris">
-          <Link href="/catalogue" className="inline-flex items-center gap-1.5 hover:text-encre">
-            <ArrowLeft className="size-4" aria-hidden />
-            Catalogue
-          </Link>
-        </nav>
+        <Link
+          href={category ? `/catalogue?categorie=${category.slug}` : "/catalogue"}
+          className="inline-flex items-center rounded-full bg-white px-5 py-2.5 text-sm font-extrabold text-marine shadow-sm ring-1 ring-ligne transition hover:bg-jaune-pale hover:ring-jaune"
+        >
+          Retour au catalogue
+        </Link>
 
         <div className="mt-5 grid grid-cols-1 gap-8 md:grid-cols-[1.05fr_1fr] md:gap-12">
           <div className="md:sticky md:top-24 md:self-start">
@@ -78,7 +84,7 @@ async function ArticleView({ params }: Pick<PageProps<"/catalogue/[slug]">, "par
           </div>
 
           <div>
-            <p className="text-sm font-bold uppercase tracking-wide text-gris">{[AUDIENCE_LABEL[p.audience], p.brand].filter(Boolean).join(" · ")}</p>
+            {category && <p className="text-sm font-bold uppercase tracking-wide text-gris">{category.label}</p>}
             <h1 className="mt-2 font-titre text-4xl font-bold leading-tight text-encre sm:text-5xl">{p.name}</h1>
             <p className="mt-4 flex items-baseline gap-3 tabular-nums">
               <span className="font-titre text-3xl font-bold text-encre">{formatFcfa(p.price)}</span>
@@ -86,6 +92,23 @@ async function ArticleView({ params }: Pick<PageProps<"/catalogue/[slug]">, "par
             </p>
 
             {p.description && <p className="mt-5 whitespace-pre-line text-lg leading-relaxed text-gris">{p.description}</p>}
+
+            <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-5 gap-y-2 rounded-2xl bg-white px-4 py-3.5 text-[15px] ring-1 ring-ligne">
+              <dt className="font-bold text-gris">Marque</dt>
+              <dd className="font-semibold text-encre">{p.brand ?? "Sans marque"}</dd>
+              <dt className="font-bold text-gris">Pour</dt>
+              <dd className="font-semibold text-encre">{AUDIENCE_LABEL[p.audience]}</dd>
+              {category && (
+                <>
+                  <dt className="font-bold text-gris">Catégorie</dt>
+                  <dd className="font-semibold text-encre">
+                    <Link href={`/catalogue?categorie=${category.slug}`} className="text-ciel-fonce underline-offset-2 hover:underline">
+                      {category.label}
+                    </Link>
+                  </dd>
+                </>
+              )}
+            </dl>
 
             <PurchasePanel
               slug={p.slug}
@@ -95,6 +118,7 @@ async function ArticleView({ params }: Pick<PageProps<"/catalogue/[slug]">, "par
               phone={shop.phone}
               phoneDisplay={shop.phoneDisplay}
             />
+            {guide}
 
             <ul className="mt-6 space-y-2.5 rounded-3xl bg-white p-5 text-sm text-encre ring-1 ring-ligne">
               {[

@@ -20,6 +20,8 @@ export type CatalogueProduct = {
   variants: { id: string; size: string | null; age_range: string | null; measurements: string | null; stock_qty: number }[];
   images: { path: string; kind: "detail" | "vue_360"; position: number }[];
   demo?: { category: CategorySlug; image: string };
+  /** Adresse de la catégorie (fiche d'un article seulement). */
+  category?: string | null;
 };
 
 type Row = Omit<CatalogueProduct, "variants" | "images"> & {
@@ -75,8 +77,15 @@ export async function getCatalogue(filters: { categorie?: CategorySlug | null; q
 /** Un article en ligne, par son adresse. Une lecture par requête (page + titre de l'onglet). */
 export const getPiece = cache(async function getPiece(slug: string): Promise<CatalogueProduct | null> {
   const supabase = await createClient();
-  const { data } = await supabase.from("products").select(SELECT).eq("status", "publiee").eq("slug", slug).maybeSingle();
-  return data ? toProduct(data as unknown as Row) : null;
+  const { data } = await supabase
+    .from("products")
+    .select(`${SELECT}, categories(slug)`)
+    .eq("status", "publiee")
+    .eq("slug", slug)
+    .maybeSingle();
+  if (!data) return null;
+  const { categories, ...row } = data as unknown as Row & { categories: { slug: string } | null };
+  return { ...toProduct(row), category: categories?.slug ?? null };
 });
 
 /** Quantités réellement disponibles (stock moins les paiements en cours), par exemplaire. */

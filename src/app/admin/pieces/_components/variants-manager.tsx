@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
+import { SIZE_LIST_ID, SizeDatalist } from "@/components/catalogue/size-datalist";
 import { FormMessage } from "@/components/forms";
 import { initialFormState } from "@/lib/auth/form-state";
 import { addVariant, deleteVariant, setProductStatus, updateVariant } from "../actions";
@@ -24,6 +25,7 @@ export function VariantsManager({ productId, variants }: { productId: string; va
   const [adding, setAdding] = useState(variants.length === 0);
   return (
     <div className="space-y-3">
+      <SizeDatalist />
       {variants.map((v) => (
         <VariantEditor key={v.id} variant={v} />
       ))}
@@ -49,7 +51,7 @@ function Fields({ v }: { v?: Partial<Record<keyof VariantRow, string | number | 
       <div>
         <label className={label}>
           Taille
-          <input name="size" defaultValue={v?.size ?? ""} placeholder="4 ans" maxLength={40} className={`${input} mt-1 normal-case tracking-normal`} />
+          <input name="size" list={SIZE_LIST_ID} defaultValue={v?.size ?? ""} placeholder="S ou 116" maxLength={40} className={`${input} mt-1 normal-case tracking-normal`} />
         </label>
       </div>
       <div>

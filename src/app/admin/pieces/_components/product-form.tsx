@@ -6,6 +6,7 @@ import { Field, FormMessage, SubmitButton, TextAreaField } from "@/components/fo
 import { initialFormState } from "@/lib/auth/form-state";
 import { AUDIENCES, CATEGORIES } from "@/lib/catalogue";
 import { createProduct, updateProduct } from "../actions";
+import { SIZE_LIST_ID, SizeDatalist } from "@/components/catalogue/size-datalist";
 
 export type ProductInitial = {
   id: string;
@@ -133,10 +134,11 @@ function VariantRows({ error, saved }: { error?: string; saved?: string }) {
         <span>Quantité</span>
         <span className="sr-only">Retirer</span>
       </div>
+      <SizeDatalist />
       <ul className="mt-2 space-y-3 sm:space-y-2">
         {rows.map((key, i) => (
           <li key={key} className="grid grid-cols-2 gap-2 rounded-xl bg-white p-3 ring-1 ring-ligne sm:grid-cols-[1fr_1fr_1.4fr_5.5rem_2.75rem] sm:bg-transparent sm:p-0 sm:ring-0">
-            <input name="variant_size" aria-label={`Taille, exemplaire ${i + 1}`} placeholder="Taille : 4 ans" className={small} maxLength={40} defaultValue={initial[key]?.[0]} />
+            <input name="variant_size" list={SIZE_LIST_ID} aria-label={`Taille, exemplaire ${i + 1}`} placeholder="Taille : S ou 116" className={small} maxLength={40} defaultValue={initial[key]?.[0]} />
             <input name="variant_age" aria-label={`Âge, exemplaire ${i + 1}`} placeholder="Âge : 3-4 ans" className={small} maxLength={40} defaultValue={initial[key]?.[1]} />
             <input
               name="variant_measurements"
