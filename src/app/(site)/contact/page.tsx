@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { Suspense } from "react";
-import { MapPin, Truck, Wallet } from "lucide-react";
+import { Clock, MapPin, Truck, Wallet } from "lucide-react";
 import { ContactForm } from "@/components/contact/contact-form";
 import { LapoopyyWordmark, StoreWordmark } from "@/components/lapoopyy-wordmark";
 import { ScreenHero } from "@/components/screen-hero";
@@ -95,6 +95,12 @@ function HeroDecor() {
 
 // --- Coordonnées, message et réseaux ------------------------------------------------------------------------
 
+/** Horaires de la boutique (donnés par la boutique). */
+const OPENING_HOURS = [
+  { days: "Lun – Sam", hours: "9h00 – 21h00" },
+  { days: "Dim", hours: "fermé" },
+];
+
 /** Le numéro et l'adresse sont ceux des « Paramètres boutique ». À placer sous <Suspense>. */
 async function ContactBlock() {
   const { phone, phoneDisplay, address } = await getShopInfo();
@@ -118,10 +124,17 @@ async function ContactBlock() {
             Écrire sur WhatsApp
           </a>
         </Detail>
+        <Detail icon={<Clock />} tone="bg-[linear-gradient(135deg,#b25cf7_0%,#7e22ce_100%)]" title="Horaires d'ouverture">
+          {OPENING_HOURS.map(({ days, hours }) => (
+            <span key={days} className="block">
+              {days}&nbsp;: {hours}
+            </span>
+          ))}
+        </Detail>
         <Detail icon={<Truck />} tone="bg-[linear-gradient(135deg,#4cc0ff_0%,#1584e0_100%)]" title="Retrait et livraison">
           En boutique, ou par un coursier partenaire, payé à la réception
         </Detail>
-        <Detail icon={<Wallet />} tone="bg-[linear-gradient(135deg,#b25cf7_0%,#7e22ce_100%)]" title="Paiement">
+        <Detail icon={<Wallet />} tone="bg-[linear-gradient(135deg,#ffbe3b_0%,#f08a00_100%)]" title="Paiement">
           Mobile Money : {MOBILE_MONEY_OPERATORS.join(", ")}
         </Detail>
       </dl>

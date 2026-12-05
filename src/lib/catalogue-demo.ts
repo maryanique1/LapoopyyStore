@@ -3,7 +3,8 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { cache } from "react";
 import { z } from "zod";
-import { CATEGORIES, type CategorySlug } from "@/lib/catalogue";
+import { CATEGORIES, findCategory, type CategorySlug } from "@/lib/catalogue";
+import { matchesSearch, searchTerms } from "@/lib/catalogue-search";
 import type { CatalogueProduct } from "@/lib/catalogue-data";
 
 const folder = join(process.cwd(), "medias-sources", "articles-demo");
@@ -27,19 +28,15 @@ const readManifest = cache(async () => {
   }
 });
 
-function searchable(text: string) {
-  return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-}
-
 export async function getDemoProducts({
   categorie,
   q,
   limit,
 }: { categorie?: CategorySlug | null; q?: string; limit?: number } = {}): Promise<CatalogueProduct[]> {
-  const search = searchable(q?.trim() ?? "");
+  const terms = searchTerms(q ?? "");
   const articles = (await readManifest()).filter((article) =>
     (!categorie || article.category === categorie) &&
-    (!search || searchable(`${article.name} ${article.description}`).includes(search)),
+    matchesSearch([article.name, article.description, findCategory(article.category)?.label], terms),
   );
   return articles.slice(0, limit ?? articles.length).map((article) => ({
     id: prefix + article.slug,

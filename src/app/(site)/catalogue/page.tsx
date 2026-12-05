@@ -50,7 +50,7 @@ async function Catalogue({ searchParams }: Pick<PageProps<"/catalogue">, "search
   const category = findCategory(first(params.categorie));
   const key: CollectionKey = category?.slug ?? "tous";
   const theme = COLLECTIONS[key];
-  const q = first(params.q).slice(0, 60);
+  const q = first(params.q).replace(/\s+/g, " ").trim().slice(0, 60);
   const buckets = theme.ages ?? [];
 
   const products = await getCatalogue({ categorie: category?.slug ?? null, q });

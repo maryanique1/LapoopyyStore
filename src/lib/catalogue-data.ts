@@ -1,7 +1,8 @@
 import "server-only";
 import { cache } from "react";
-import type { Audience, CategorySlug } from "@/lib/catalogue";
+import { AUDIENCE_LABEL, findCategory, type Audience, type CategorySlug } from "@/lib/catalogue";
 import { getDemoProducts } from "@/lib/catalogue-demo";
+import { matchesSearch, nameScore, searchTerms } from "@/lib/catalogue-search";
 import { isSupabaseConfigured } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 
@@ -49,27 +50,46 @@ export function stockOf(p: Pick<CatalogueProduct, "variants">) {
   return p.variants.reduce((a, v) => a + v.stock_qty, 0);
 }
 
-/** Articles en ligne, filtrés par catégorie (son adresse : « filles »…) et recherche. */
+/** Les textes d'un article où chercher : nom, marque, description, catégorie, fille ou garçon, tailles et âges. */
+function searchFields(p: CatalogueProduct, category: string | null | undefined) {
+  return [
+    p.name,
+    p.brand,
+    p.description,
+    findCategory(category)?.label,
+    AUDIENCE_LABEL[p.audience],
+    ...p.variants.flatMap((v) => [v.size, v.age_range]),
+  ];
+}
+
+/**
+ * Articles en ligne, filtrés par catégorie (son adresse : « filles »…) et recherche.
+ * La recherche se fait ici, mot à mot (voir catalogue-search) : le catalogue d'une boutique tient en une lecture.
+ */
 export async function getCatalogue(filters: { categorie?: CategorySlug | null; q?: string; limit?: number } = {}) {
   if (process.env.NODE_ENV === "development" && !isSupabaseConfigured) return getDemoProducts(filters);
   const supabase = await createClient();
   let query = supabase
     .from("products")
-    .select(filters.categorie ? `${SELECT}, categories!inner(slug)` : SELECT)
+    .select(`${SELECT}, ${filters.categorie ? "categories!inner(slug)" : "categories(slug)"}`)
     .eq("status", "publiee");
   if (filters.categorie) query = query.eq("categories.slug", filters.categorie);
-  const q = filters.q?.trim().replace(/[%_,()\\]/g, " ").slice(0, 60);
-  if (q) query = query.or(`name.ilike.%${q}%,brand.ilike.%${q}%,description.ilike.%${q}%`);
-  const { data, error } = await query.order("created_at", { ascending: false }).limit(filters.limit ?? 600);
+  const terms = searchTerms(filters.q ?? "");
+  const { data, error } = await query.order("created_at", { ascending: false }).limit(terms.length ? 1000 : (filters.limit ?? 600));
   if (!data?.length && process.env.NODE_ENV === "development") {
-    const demo = await getDemoProducts({ ...filters, q });
+    const demo = await getDemoProducts(filters);
     if (demo.length) {
       if (error) console.warn("Catalogue de développement : Supabase indisponible.", error.message);
       return demo;
     }
   }
   if (error) throw new Error(`Catalogue : ${error.message}`);
-  const products = ((data ?? []) as unknown as Row[]).map(toProduct);
+  const products = ((data ?? []) as unknown as (Row & { categories: { slug: string } | null })[])
+    .map(({ categories, ...row }) => ({ product: toProduct(row), category: categories?.slug }))
+    .filter(({ product, category }) => matchesSearch(searchFields(product, category), terms))
+    .map(({ product }) => product)
+    .slice(0, filters.limit ?? 600);
+  if (terms.length) products.sort((a, b) => nameScore(b.name, terms) - nameScore(a.name, terms));
   // Les articles disponibles d'abord, les vendus à la fin.
   return products.sort((a, b) => Number(stockOf(b) > 0) - Number(stockOf(a) > 0));
 }

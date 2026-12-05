@@ -115,8 +115,8 @@ export function isOrderStatus(value: unknown): value is OrderStatus {
 export const DELIVERY_LABEL: Record<string, string> = { retrait: "Retrait en boutique", coursier: "Coursier" };
 export const PAYMENT_LABEL: Record<string, string> = { maintenant: "Paie en ligne", etre_contacte: "À contacter" };
 
-/** Opérateurs mobile money au Bénin, pour les numéros de dépôt. */
-export const MOBILE_MONEY_OPERATORS = ["MTN MoMo", "Moov Money", "Celtiis Cash"] as const;
+/** Opérateurs mobile money acceptés par la boutique (numéros de dépôt, textes du site) : MTN MoMo seulement. */
+export const MOBILE_MONEY_OPERATORS = ["MTN MoMo"] as const;
 
 /** Lien WhatsApp : +22901… → https://wa.me/22901… */
 export function whatsappLink(e164: string, text?: string) {

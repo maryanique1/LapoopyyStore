@@ -235,7 +235,7 @@ const ART: ReactNode[] = [
         7 500 FCFA
       </p>
       <div className={`${f.a} ${f.rise} absolute inset-x-[7%] top-[45%] flex gap-[1.4cqw]`} style={at(0.6)}>
-        {["MTN", "Moov", "Celtiis"].map((op, k) => (
+        {["MTN MoMo"].map((op, k) => (
           <span
             key={op}
             className={`${k === 0 ? `${f.a} ${f.select}` : ""} flex-1 rounded-full border-2 border-ligne bg-white py-[1.1cqw] text-center text-[2.9cqw] font-extrabold text-marine`}

@@ -139,7 +139,7 @@ const STEPS = [
   {
     icon: Wallet,
     title: "Effectuez le paiement",
-    text: "Payez en toute sécurité via Mobile Money (MTN, Moov, Celtiis).",
+    text: "Payez en toute sécurité via Mobile Money (MTN MoMo).",
     tile: "bg-[#e3f8e0] text-[#3f9f12]",
     badge: "bg-[#2b8219] text-white",
   },

@@ -27,11 +27,11 @@ export function ContactForm({ phone }: { phone: string }) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
     const value = (name: string) => String(data.get(name) ?? "").trim();
-    const [name, tel, subject, reference, message] = ["nom", "telephone", "sujet", "reference", "message"].map(value);
+    const [name, tel, subject, article, message] = ["nom", "telephone", "sujet", "article", "message"].map(value);
     if (!name || !subject || !message) return;
 
     const lines = ["Bonjour Lapoopyy Store !", "", `Sujet : ${subject}`];
-    if (reference) lines.push(`Article : ${reference}`);
+    if (article) lines.push(`Article : ${article}`);
     lines.push("", message, "", tel ? `${name} · ${tel}` : name);
     window.open(whatsappLink(phone, lines.join("\n")), "_blank", "noopener,noreferrer");
     setOpened(true);
@@ -70,8 +70,8 @@ export function ContactForm({ phone }: { phone: string }) {
             <ChevronDown className="pointer-events-none absolute right-4 top-1/2 size-5 -translate-y-1/2 text-marine" aria-hidden />
           </div>
         </Row>
-        <Row icon={<Tag className="text-rose-vif" />} label="Référence de l'article" htmlFor="contact-reference">
-          <input id="contact-reference" name="reference" maxLength={60} placeholder="Sur la fiche de l'article" className={INPUT} />
+        <Row icon={<Tag className="text-rose-vif" />} label="Article concerné" htmlFor="contact-article">
+          <input id="contact-article" name="article" maxLength={80} placeholder="Ex. : Robe fleurie à volants" className={INPUT} />
         </Row>
         <Row icon={<MessageCircleMore className="text-ciel-fonce" />} label="Votre message" htmlFor="contact-message" required top className="sm:col-span-2">
           <textarea
