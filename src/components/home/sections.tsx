@@ -3,7 +3,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import {
-  BadgeCheck,
   Crown,
   MapPin,
   MessageCircle,
@@ -11,8 +10,6 @@ import {
   Phone,
   ShoppingBag,
   ShoppingCart,
-  Smartphone,
-  Sparkles,
   Store,
   Truck,
   User,
@@ -22,7 +19,7 @@ import { CATEGORY_ITEMS } from "@/components/category-visuals";
 import { ProductCard } from "@/components/catalogue/product-card";
 import { getCurrentUser, isAdminRole } from "@/lib/auth/session";
 import { getCatalogue, stockOf } from "@/lib/catalogue-data";
-import { MOBILE_MONEY_OPERATORS, whatsappLink } from "@/lib/format";
+import { whatsappLink } from "@/lib/format";
 import { getShopInfo } from "@/lib/shop";
 import telephone from "../../../public/accueil/cta-telephone.webp";
 import facade from "../../../public/boutique/facade-jour.webp";
@@ -52,32 +49,33 @@ export function CategoryTiles() {
           Découvrez <span className="text-rose-vif">nos catégories</span>
         </SectionTitle>
         <ul className="mt-8 grid grid-cols-2 gap-3 sm:mt-10 sm:gap-5 lg:grid-cols-4">
-          {CATEGORY_ITEMS.map(({ slug, label, ages, image, pill, icon: Icon }) => (
-            <li key={slug}>
-              <Link
-                href={`/catalogue?categorie=${slug}`}
-                className="group relative block aspect-[1.16] overflow-hidden rounded-3xl shadow-[0_2px_16px_rgba(17,37,70,0.06)] transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-black/10"
-              >
-                <Image
-                  src={image}
-                  alt=""
-                  fill
-                  sizes="(min-width: 1024px) 270px, 50vw"
-                  className="object-cover object-top transition duration-500 group-hover:scale-105"
-                />
-                <span className={`absolute inset-x-2 bottom-2 flex items-center gap-2 rounded-full px-2.5 py-1.5 text-marine shadow-md shadow-black/10 sm:inset-x-3 sm:bottom-3 sm:gap-2.5 sm:px-3.5 sm:py-2 ${pill}`}>
-                  <Icon className="hidden size-7 shrink-0 sm:block" aria-hidden />
-                  <span className="min-w-0 flex-1 leading-tight">
-                    <span className="block font-titre text-[15px] font-bold sm:text-[17px]">{label}</span>
-                    {ages && <span className="block text-xs font-semibold sm:text-sm">{ages}</span>}
-                  </span>
-                </span>
-              </Link>
+          {CATEGORY_ITEMS.map((c) => (
+            <li key={c.slug}>
+              <CategoryTile category={c} />
             </li>
           ))}
         </ul>
       </div>
     </section>
+  );
+}
+
+/** Tuile d'une catégorie : photo sur fond pastel, pastille colorée (nom, âges) ; ouvre le catalogue filtré. */
+export function CategoryTile({ category: { slug, label, ages, image, pill, icon: Icon } }: { category: (typeof CATEGORY_ITEMS)[number] }) {
+  return (
+    <Link
+      href={`/catalogue?categorie=${slug}`}
+      className="group relative block aspect-[1.16] overflow-hidden rounded-3xl shadow-[0_2px_16px_rgba(17,37,70,0.06)] transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-black/10"
+    >
+      <Image src={image} alt="" fill sizes="(min-width: 1024px) 270px, 50vw" className="object-cover object-top transition duration-500 group-hover:scale-105" />
+      <span className={`absolute inset-x-2 bottom-2 flex items-center gap-2 rounded-full px-2.5 py-1.5 text-marine shadow-md shadow-black/10 sm:inset-x-3 sm:bottom-3 sm:gap-2.5 sm:px-3.5 sm:py-2 ${pill}`}>
+        <Icon className="hidden size-7 shrink-0 sm:block" aria-hidden />
+        <span className="min-w-0 flex-1 leading-tight">
+          <span className="block font-titre text-[15px] font-bold sm:text-[17px]">{label}</span>
+          {ages && <span className="block text-xs font-semibold sm:text-sm">{ages}</span>}
+        </span>
+      </span>
+    </Link>
   );
 }
 
@@ -287,35 +285,6 @@ function BannerCopy({ kind, placeholder = false }: { kind: keyof typeof BANNER; 
         </Link>
       </div>
     </div>
-  );
-}
-
-// --- Bandeau d'engagements (page À propos) ---------------------------------------------------------------
-
-const PROMISES = [
-  { icon: Sparkles, title: "De 0 à 12 ans", text: "Bébés, filles et garçons", tone: "bg-jaune-pale text-jaune-fonce" },
-  { icon: BadgeCheck, title: "Pièces uniques", text: "Importées, souvent en un seul exemplaire", tone: "bg-ciel-pale text-ciel-fonce" },
-  { icon: Smartphone, title: "Mobile money", text: MOBILE_MONEY_OPERATORS.join(", "), tone: "bg-rose-pale text-rose-fonce" },
-  { icon: Truck, title: "Retrait ou coursier", text: "En boutique ou livré chez vous", tone: "bg-vert-pale text-vert-fonce" },
-];
-
-export function Promises() {
-  return (
-    <section aria-label="Nos engagements" className="relative z-10 -mt-px bg-creme px-4 pt-10 sm:px-8">
-      <ul className="mx-auto grid max-w-6xl grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        {PROMISES.map(({ icon: Icon, title, text, tone }) => (
-          <li key={title} className="flex flex-col gap-3 rounded-3xl bg-white p-4 shadow-sm shadow-black/[0.03] ring-1 ring-ligne sm:flex-row sm:items-center sm:p-5">
-            <span className={`grid size-12 shrink-0 place-items-center rounded-2xl ${tone}`}>
-              <Icon className="size-6" aria-hidden />
-            </span>
-            <span>
-              <span className="block font-titre text-lg font-semibold leading-tight text-encre">{title}</span>
-              <span className="mt-0.5 block text-sm text-gris">{text}</span>
-            </span>
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }
 

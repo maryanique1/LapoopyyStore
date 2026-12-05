@@ -1,8 +1,9 @@
-import Image, { type StaticImageData } from "next/image";
+import type { StaticImageData } from "next/image";
 import Link from "next/link";
 import { Crown } from "lucide-react";
 import type { CategorySlug } from "@/lib/catalogue";
 import { AGE_BUCKETS, type AgeBucket } from "@/lib/catalogue-filters";
+import { ScreenHero } from "@/components/screen-hero";
 import bebes from "../../../public/accueil/hero-bebes.webp";
 import chaussures from "../../../public/accueil/hero-chaussures-accessoires.webp";
 import filles from "../../../public/accueil/hero-filles.webp";
@@ -126,39 +127,22 @@ export const COLLECTIONS: Record<CollectionKey, CollectionTheme> = {
   },
 };
 
-/**
- * Bandeau d'une collection, à la hauteur de l'écran (sous la barre du site).
- * Grand écran : l'image sur toute la largeur, posée en bas ; si l'écran est plus haut qu'elle, le fond uni (le même
- * que le haut de l'image) continue au-dessus. Le texte est sur le fond uni, à gauche (ni voile, ni flou, ni ombre).
- * Téléphone : l'enfant en haut (l'image grandit avec l'écran), le texte dessous, sur la même couleur.
- */
+/** Bandeau d'une collection, à la hauteur de l'écran : l'enfant à droite, le texte sur le fond uni à gauche. */
 export function CollectionHero({ hero: h }: { hero: NonNullable<CollectionTheme["hero"]> }) {
   return (
-    <section
-      aria-label={`Collection ${h.name}`}
-      className={`relative flex min-h-[calc(100svh-4rem-1px)] w-full flex-col overflow-hidden sm:min-h-[calc(100svh-4.5rem-1px)] lg:block lg:h-[calc(100svh-4.5rem-1px)] lg:min-h-120 ${h.bg}`}
-    >
-      <div className="relative min-h-[56.25vw] grow-4 basis-[56.25vw] max-h-[75vw] lg:absolute lg:inset-x-0 lg:bottom-0 lg:h-[min(100%,33.4vw)] lg:max-h-none lg:min-h-0">
-        <Image src={h.image} alt="" fill priority sizes="100vw" className="object-cover object-[85%_50%] lg:object-[100%_25%]" />
-      </div>
-      <span className="absolute -left-14 -top-14 hidden size-32 rounded-full bg-jaune-vif xl:block" aria-hidden />
-
-      <div className="relative mx-auto flex w-full max-w-6xl grow flex-col justify-center px-4 pb-8 pt-5 sm:px-8 lg:h-full lg:py-10">
-        <div className="lg:max-w-[44%]">
-          {h.crown && <Crown className={`mb-1 hidden size-12 -rotate-6 lg:block ${h.crown}`} strokeWidth={1.75} aria-hidden />}
-          <p className="font-titre font-bold leading-[0.95]">
-            <span className={`block text-[2rem] sm:text-5xl ${h.leadColor}`}>{h.lead}</span>
-            <span className={`block text-[2.5rem] sm:text-6xl ${h.name.length > 12 ? "lg:text-[3.2rem]" : "lg:text-[4.2rem]"} ${h.nameColor}`}>{h.name}</span>
-          </p>
-          <p className={`mt-4 max-w-sm text-lg font-semibold leading-snug ${h.textColor}`}>{h.text}</p>
-          <Link
-            href="#articles"
-            className={`mt-6 inline-flex items-center gap-2 rounded-full px-7 py-3.5 font-extrabold shadow-lg shadow-black/10 transition hover:brightness-105 ${h.cta}`}
-          >
-            Découvrir la collection
-          </Link>
-        </div>
-      </div>
-    </section>
+    <ScreenHero image={h.image} bg={h.bg} label={`Collection ${h.name}`}>
+      {h.crown && <Crown className={`mb-1 hidden size-12 -rotate-6 lg:block ${h.crown}`} strokeWidth={1.75} aria-hidden />}
+      <p className="font-titre font-bold leading-[0.95]">
+        <span className={`block text-[2rem] sm:text-5xl ${h.leadColor}`}>{h.lead}</span>
+        <span className={`block text-[2.5rem] sm:text-6xl ${h.name.length > 12 ? "lg:text-[3.2rem]" : "lg:text-[4.2rem]"} ${h.nameColor}`}>{h.name}</span>
+      </p>
+      <p className={`mt-4 max-w-sm text-lg font-semibold leading-snug ${h.textColor}`}>{h.text}</p>
+      <Link
+        href="#articles"
+        className={`mt-6 inline-flex items-center gap-2 rounded-full px-7 py-3.5 font-extrabold shadow-lg shadow-black/10 transition hover:brightness-105 ${h.cta}`}
+      >
+        Découvrir la collection
+      </Link>
+    </ScreenHero>
   );
 }
