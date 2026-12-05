@@ -36,7 +36,7 @@ async function SettingsView() {
     <>
       <PageHeader title="Paramètres boutique" subtitle="Réservé au super admin. Chaque modification est inscrite au journal d'activité." />
 
-      <div className="grid gap-6 xl:grid-cols-5">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-5">
         <Card className="xl:col-span-3" title="Boutique" subtitle="Coordonnées et règles du paiement">
           <SettingsForm
             whatsapp={whatsapp ? formatPhone(whatsapp) : ""}

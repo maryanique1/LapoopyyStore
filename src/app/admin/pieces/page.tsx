@@ -63,7 +63,7 @@ async function PiecesView() {
         subtitle={`${formatNumber(products.length)} pièce${products.length > 1 ? "s" : ""} au catalogue, dont ${published} en ligne · ${categories.length} portant${categories.length > 1 ? "s" : ""}`}
       />
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2" title="Pièces" subtitle="Les dernières modifiées en premier">
           {products.length === 0 ? (
             <EmptyState icon={<Shirt />} tone="rose" title="Le catalogue est vide">

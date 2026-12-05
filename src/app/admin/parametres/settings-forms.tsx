@@ -22,7 +22,7 @@ export function SettingsForm({
   return (
     <form action={action} className="space-y-5" noValidate>
       <FormMessage error={state.error} success={state.success} />
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <Field
           label="Numéro WhatsApp de la boutique"
           name="whatsapp_number"
@@ -85,7 +85,7 @@ export function DepositAccountForm() {
     <form ref={formRef} action={action} className="space-y-4 rounded-2xl bg-creme p-4" noValidate>
       <p className="font-titre text-lg font-bold">Ajouter un numéro</p>
       <FormMessage error={state.error} success={state.success} />
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <SelectField
           label="Opérateur"
           name="operator"

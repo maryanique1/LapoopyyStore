@@ -13,7 +13,7 @@ export function PageSkeleton({ tiles = 4, blocks = 2 }: { tiles?: number; blocks
           ))}
         </div>
       )}
-      <div className="mt-6 grid gap-6 lg:grid-cols-3">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
         {Array.from({ length: blocks }, (_, i) => (
           <div key={i} className={`h-80 rounded-3xl bg-white ring-1 ring-ligne ${i % 2 === 0 ? "lg:col-span-2" : ""}`} />
         ))}

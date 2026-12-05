@@ -78,7 +78,7 @@ async function StockView() {
         <KpiTile icon={<PackageX />} tone="ciel" label="Pièces épuisées" value={formatNumber(s.pieces_sold_out)} hint="En ligne, sans exemplaire" />
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-3">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2" title="Inventaire" subtitle="Les exemplaires les plus bas en premier">
           {variants.length === 0 ? (
             <EmptyState icon={<Boxes />} tone="vert" title="Aucun exemplaire en stock">

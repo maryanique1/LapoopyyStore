@@ -46,7 +46,7 @@ async function TeamView() {
     <>
       <PageHeader title="Administrateurs" subtitle="Les comptes de l'équipe qui gèrent la boutique. Réservé au super admin." />
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2" title="Équipe" subtitle={`${staff.length} compte${staff.length > 1 ? "s" : ""}`}>
           <ul className="-my-2 divide-y divide-ligne">
             {staff.map((p) => {

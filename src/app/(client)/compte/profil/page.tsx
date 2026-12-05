@@ -27,7 +27,7 @@ async function ProfileView() {
     <>
       <PageHeader title="Mon profil" subtitle="Vos coordonnées servent à vous joindre pour le paiement et la livraison." />
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2" title="Mes informations">
           <ProfileForm
             fullName={user.fullName}
