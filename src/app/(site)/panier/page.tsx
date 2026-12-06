@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { AlertTriangle, Lock, Minus, Plus, ShoppingBag, Shirt, Smartphone, Trash2, Truck } from "lucide-react";
 import { requireClient } from "@/lib/auth/session";
 import { photoMiniUrl } from "@/lib/catalogue";
+import { getCovers } from "@/lib/catalogue-data";
 import { formatFcfa, MOBILE_MONEY_OPERATORS } from "@/lib/format";
 import { dismissCartAlerts, updateCartLine } from "@/lib/orders/actions";
 import { createClient } from "@/lib/supabase/server";
@@ -12,6 +13,7 @@ export const metadata: Metadata = { title: "Mon panier" };
 
 type CartLine = {
   variant_id: string;
+  product_id: string;
   product_name: string;
   product_slug: string;
   hanger_image_path: string | null;
@@ -23,6 +25,8 @@ type CartLine = {
   available_qty: number;
   state: "disponible" | "bloquee" | "plus_disponible";
   has_alert: boolean;
+  /** Photo affichée : sur cintre (détourée), sinon la première photo de l'article. */
+  image?: string | null;
 };
 
 export default function CartPage() {
@@ -52,7 +56,9 @@ async function Cart() {
     supabase.from("settings").select("value").eq("key", "alert_text").maybeSingle(),
   ]);
   if (error) throw new Error(`Panier : ${error.message}`);
-  const lines = (data ?? []) as CartLine[];
+  const rows = (data ?? []) as CartLine[];
+  const covers = await getCovers(rows.filter((l) => !l.hanger_image_path).map((l) => l.product_id));
+  const lines = rows.map((l) => ({ ...l, image: l.hanger_image_path ?? covers.get(l.product_id) ?? null }));
   const ready = lines.filter((l) => l.state === "disponible");
   const total = ready.reduce((a, l) => a + l.unit_price * l.quantity, 0);
   const count = ready.reduce((a, l) => a + l.quantity, 0);
@@ -170,9 +176,13 @@ function CartRow({ line: l }: { line: CartLine }) {
   return (
     <li className="flex gap-4 p-4 sm:p-5">
       <Link href={`/catalogue/${l.product_slug}`} className="relative isolate grid size-24 shrink-0 place-items-center overflow-hidden rounded-2xl bg-creme sm:size-28">
-        {l.hanger_image_path ? (
+        {l.image ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={photoMiniUrl(l.hanger_image_path)} alt="" className={`size-full object-contain p-1.5 mix-blend-multiply ${off ? "opacity-50 grayscale" : ""}`} />
+          <img
+            src={photoMiniUrl(l.image)}
+            alt=""
+            className={`size-full ${l.hanger_image_path ? "object-contain p-1.5 mix-blend-multiply" : "object-cover"} ${off ? "opacity-50 grayscale" : ""}`}
+          />
         ) : (
           <Shirt className="size-10 text-gris/30" aria-hidden />
         )}

@@ -121,6 +121,20 @@ export async function getAvailability(variantIds: string[]) {
   );
 }
 
+/** Photo principale de chaque article (sur cintre, sinon la première photo) : pour le panier, qui ne reçoit que la photo sur cintre. */
+export async function getCovers(productIds: string[]) {
+  const ids = [...new Set(productIds)];
+  if (ids.length === 0) return new Map<string, string | null>();
+  const supabase = await createClient();
+  const { data } = await supabase.from("products").select("id, hanger_image_path, product_images(path, kind, position)").in("id", ids);
+  return new Map(
+    ((data ?? []) as { id: string; hanger_image_path: string | null; product_images: CatalogueProduct["images"] }[]).map((p) => [
+      p.id,
+      coverPath({ hanger_image_path: p.hanger_image_path, images: [...p.product_images].sort((a, b) => a.position - b.position) }),
+    ]),
+  );
+}
+
 /** D'autres articles disponibles pour le même public, pour le bas de la fiche. */
 export async function getRelated(p: CatalogueProduct, limit = 4) {
   const supabase = await createClient();

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowLeft, ShoppingBag, Shirt } from "lucide-react";
 import { requireClient } from "@/lib/auth/session";
-import { coverPath, getAvailability } from "@/lib/catalogue-data";
+import { coverPath, getAvailability, getCovers } from "@/lib/catalogue-data";
 import { photoMiniUrl } from "@/lib/catalogue";
 import { formatFcfa } from "@/lib/format";
 import { UUID_RE } from "@/lib/order-errors";
@@ -13,7 +13,8 @@ import { CheckoutForm } from "./checkout-form";
 
 export const metadata: Metadata = { title: "Commander" };
 
-type Item = { id: string; name: string; slug: string; size: string; price: number; quantity: number; image: string | null };
+/** cutout : photo sur cintre détourée (sinon une photo ordinaire, recadrée). */
+type Item = { id: string; name: string; slug: string; size: string; price: number; quantity: number; image: string | null; cutout: boolean };
 
 export default function CheckoutPage({ searchParams }: PageProps<"/commander">) {
   return (
@@ -64,14 +65,16 @@ async function Checkout({ searchParams }: Pick<PageProps<"/commander">, "searchP
           price: row.products.price,
           quantity: 1,
           image: coverPath({ hanger_image_path: row.products.hanger_image_path, images: row.products.product_images }),
+          cutout: Boolean(row.products.hanger_image_path),
         },
       ];
     }
   } else {
     const { data } = await supabase.rpc("get_my_cart");
-    items = (
+    const lines = (
       (data ?? []) as {
         variant_id: string;
+        product_id: string;
         product_name: string;
         product_slug: string;
         hanger_image_path: string | null;
@@ -81,17 +84,18 @@ async function Checkout({ searchParams }: Pick<PageProps<"/commander">, "searchP
         quantity: number;
         state: string;
       }[]
-    )
-      .filter((l) => l.state === "disponible")
-      .map((l) => ({
-        id: l.variant_id,
-        name: l.product_name,
-        slug: l.product_slug,
-        size: [l.size, l.age_range && l.age_range !== l.size ? l.age_range : null].filter(Boolean).join(" · "),
-        price: l.unit_price,
-        quantity: l.quantity,
-        image: l.hanger_image_path,
-      }));
+    ).filter((l) => l.state === "disponible");
+    const covers = await getCovers(lines.filter((l) => !l.hanger_image_path).map((l) => l.product_id));
+    items = lines.map((l) => ({
+      id: l.variant_id,
+      name: l.product_name,
+      slug: l.product_slug,
+      size: [l.size, l.age_range && l.age_range !== l.size ? l.age_range : null].filter(Boolean).join(" · "),
+      price: l.unit_price,
+      quantity: l.quantity,
+      image: l.hanger_image_path ?? covers.get(l.product_id) ?? null,
+      cutout: Boolean(l.hanger_image_path),
+    }));
   }
 
   if (items.length === 0) {
@@ -142,7 +146,7 @@ async function Checkout({ searchParams }: Pick<PageProps<"/commander">, "searchP
                   <span className="relative isolate grid size-16 shrink-0 place-items-center overflow-hidden rounded-xl bg-creme">
                     {i.image ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={photoMiniUrl(i.image)} alt="" className="size-full object-contain p-1 mix-blend-multiply" />
+                      <img src={photoMiniUrl(i.image)} alt="" className={`size-full ${i.cutout ? "object-contain p-1 mix-blend-multiply" : "object-cover"}`} />
                     ) : (
                       <Shirt className="size-7 text-gris/30" aria-hidden />
                     )}
