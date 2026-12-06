@@ -8,7 +8,8 @@ import { requireSuperAdmin, ROLE_LABEL, type Role } from "@/lib/auth/session";
 import { formatDate } from "@/lib/format";
 import { formatPhone } from "@/lib/phone";
 import { createClient } from "@/lib/supabase/server";
-import { setAdminActive } from "../actions";
+import { resendAdminInvite, setAdminActive } from "../actions";
+import { InviteAdminForm } from "./invite-form";
 
 export const metadata: Metadata = { title: "Administrateurs" };
 
@@ -33,7 +34,15 @@ export default function TeamPage({ searchParams }: PageProps<"/admin/equipe">) {
 
 async function TeamView({ searchParams }: Pick<PageProps<"/admin/equipe">, "searchParams">) {
   const me = await requireSuperAdmin("/admin/equipe");
-  const failed = (await searchParams).erreur === "1";
+  const params = await searchParams;
+  const notice =
+    params.erreur === "1"
+      ? { error: "L'opération n'a pas abouti : rien n'a changé. Réessayez ; si le souci continue, regardez le journal d'activité." }
+      : params.erreur === "email"
+        ? { error: "L'email n'est pas parti : vérifiez que l'envoi d'emails de la boutique est branché dans Supabase (réglages SMTP)." }
+        : params.invitation === "renvoyee"
+          ? { success: "Lien renvoyé par email." }
+          : null;
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("profiles")
@@ -48,9 +57,9 @@ async function TeamView({ searchParams }: Pick<PageProps<"/admin/equipe">, "sear
     <>
       <PageHeader title="Administrateurs" subtitle="Les comptes de l'équipe qui gèrent la boutique. Réservé au super admin." />
 
-      {failed && (
+      {notice && (
         <div className="mb-6">
-          <FormMessage error="L'opération n'a pas abouti : rien n'a changé. Réessayez ; si le souci continue, regardez le journal d'activité." />
+          <FormMessage {...notice} />
         </div>
       )}
 
@@ -76,7 +85,17 @@ async function TeamView({ searchParams }: Pick<PageProps<"/admin/equipe">, "sear
                   {!p.is_active ? (
                     <Pill tone="neutre">Désactivé</Pill>
                   ) : p.must_change_password ? (
-                    <Pill tone="rose">Première connexion à faire</Pill>
+                    <>
+                      <Pill tone="rose">Invitation envoyée</Pill>
+                      {p.role === "admin" && (
+                        <form action={resendAdminInvite}>
+                          <input type="hidden" name="id" value={p.id} />
+                          <button type="submit" className="rounded-full px-4 py-2 text-sm font-extrabold text-ciel-fonce hover:bg-ciel-pale">
+                            Renvoyer le lien
+                          </button>
+                        </form>
+                      )}
+                    </>
                   ) : (
                     <Pill tone="vert">Actif</Pill>
                   )}
@@ -102,20 +121,16 @@ async function TeamView({ searchParams }: Pick<PageProps<"/admin/equipe">, "sear
 
         <div className="space-y-6">
           <Card title="Nouvel admin">
-            <div className="flex gap-3">
+            <div className="mb-5 flex gap-3">
               <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-ciel-pale text-ciel-fonce">
                 <Mail className="size-5" aria-hidden />
               </span>
-              <div className="text-sm text-gris">
-                <p>
-                  Le serveur crée le compte et envoie à l&apos;admin, <b className="text-encre">par email uniquement</b>, un mot de
-                  passe temporaire et un lien de connexion valables 72 heures. Il choisit ensuite son propre mot de passe.
-                </p>
-                <p className="mt-2 font-bold text-encre">
-                  La création s&apos;ouvrira ici dès que l&apos;envoi d&apos;emails de la boutique sera branché.
-                </p>
-              </div>
+              <p className="text-sm text-gris">
+                L&apos;admin reçoit <b className="text-encre">par email</b> un lien d&apos;invitation à usage unique. En l&apos;ouvrant, il
+                choisit son mot de passe : aucun mot de passe ne vous passe entre les mains.
+              </p>
             </div>
+            <InviteAdminForm />
           </Card>
           <Card title="Règles de l'équipe">
             <ul className="space-y-3 text-sm text-gris">

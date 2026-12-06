@@ -64,6 +64,89 @@ export async function setAdminActive(formData: FormData) {
   back(page, Boolean(banError));
 }
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const MAIL_DOWN =
+  "L'email n'est pas parti : vérifiez que l'envoi d'emails de la boutique est branché dans Supabase (réglages SMTP), puis réessayez.";
+
+/**
+ * Nouvel admin : Supabase lui envoie par email un lien d'invitation à usage unique (modèle « invite »). En l'ouvrant,
+ * il arrive sur le site et choisit son mot de passe ; aucun mot de passe ne circule ni n'est stocké.
+ */
+export async function inviteAdmin(_prev: FormState, formData: FormData): Promise<FormState> {
+  const actor = await superAdmin();
+  if (!actor) return { error: NOT_ALLOWED };
+
+  const fullName = text(formData, "full_name").replace(/\s+/g, " ");
+  const email = text(formData, "email").toLowerCase();
+  const whatsappRaw = text(formData, "whatsapp");
+  const values = { full_name: fullName, email, whatsapp: whatsappRaw };
+  const fieldErrors: FormState["fieldErrors"] = {};
+  if (fullName.length < 2 || fullName.length > 80) fieldErrors.full_name = "Nom et prénom (2 à 80 caractères).";
+  if (!EMAIL_RE.test(email) || email.length > 254) fieldErrors.email = "Adresse email non valide.";
+  const whatsapp = whatsappRaw ? normalizeWhatsapp(whatsappRaw) : "";
+  if (whatsapp === null) fieldErrors.whatsapp = "Numéro WhatsApp non valide (ex. : 01 53 76 52 52).";
+  if (Object.keys(fieldErrors).length) return { fieldErrors, values };
+
+  const admin = createAdminClient();
+  const { data: existing, error: lookupError } = await admin.from("profiles").select("role").eq("email", email).maybeSingle();
+  if (lookupError) {
+    console.error("[admins] recherche :", lookupError.message);
+    return { error: GENERIC_ERROR, values };
+  }
+  if (existing) {
+    const taken = existing.role === "client" ? "Cette adresse a déjà un compte client : invitez une autre adresse." : "Cette adresse est déjà dans l'équipe.";
+    return { fieldErrors: { email: taken }, values };
+  }
+
+  const { data, error } = await admin.auth.admin.inviteUserByEmail(email, { data: { full_name: fullName, whatsapp_phone: whatsapp } });
+  if (error || !data.user) {
+    console.error("[admins] invitation :", error?.message);
+    // L'envoi a pu échouer après la création du compte : pas de compte à moitié créé.
+    const { data: orphan } = await admin.from("profiles").select("id").eq("email", email).maybeSingle();
+    if (orphan) await admin.auth.admin.deleteUser(orphan.id);
+    return { error: MAIL_DOWN, values };
+  }
+
+  const userId = data.user.id;
+  const { error: roleError } = await admin
+    .from("profiles")
+    .update({ role: "admin", must_change_password: true, temp_password_expires_at: null, full_name: fullName, whatsapp_phone: whatsapp })
+    .eq("id", userId);
+  if (roleError) {
+    console.error("[admins] rôle :", roleError.message);
+    await admin.auth.admin.deleteUser(userId); // le lien déjà envoyé ne mène alors plus à rien
+    return { error: GENERIC_ERROR, values };
+  }
+
+  await logAdmin(actor, "admin_invite", "profile", userId, { email, nom: fullName });
+  refresh();
+  return { success: `Invitation envoyée à ${email}. En ouvrant le lien, ${fullName} choisit son mot de passe.` };
+}
+
+/** Renvoie le lien à un admin qui n'a pas encore choisi son mot de passe (invitation perdue ou expirée). */
+export async function resendAdminInvite(formData: FormData) {
+  const page = "/admin/equipe";
+  const actor = await superAdmin();
+  if (!actor) back(page, true);
+  const id = text(formData, "id");
+  if (!UUID_RE.test(id)) back(page, true);
+
+  const admin = createAdminClient();
+  const { data: target } = await admin.from("profiles").select("role, email, full_name, is_active, must_change_password").eq("id", id).maybeSingle();
+  if (target?.role !== "admin" || !target.is_active || !target.must_change_password || !target.email) back(page, true);
+
+  // Invitation jamais ouverte : on la renvoie. Déjà ouverte (adresse confirmée) : lien « nouveau mot de passe ».
+  const invite = await admin.auth.admin.inviteUserByEmail(target.email);
+  let failed = Boolean(invite.error);
+  if (invite.error) {
+    const reset = await admin.auth.resetPasswordForEmail(target.email);
+    failed = Boolean(reset.error);
+    if (reset.error) console.error("[admins] renvoi :", invite.error.message, "/", reset.error.message);
+  }
+  if (!failed) await logAdmin(actor, "admin_invitation_renvoyee", "profile", id, { email: target.email, nom: target.full_name });
+  redirect(failed ? `${page}?erreur=email` : `${page}?invitation=renvoyee`);
+}
+
 // --- Paramètres de la boutique ---------------------------------------------------------------
 
 export async function saveSettings(_prev: FormState, formData: FormData): Promise<FormState> {
