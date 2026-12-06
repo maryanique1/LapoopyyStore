@@ -217,7 +217,7 @@ if (process.argv.includes("--envoyer")) {
   else {
     const err = await tplRes.json().catch(() => ({}));
     if (err.error?.code === "entitlement_required") {
-      console.error("Modèles refusés : brancher d'abord un service d'envoi (SMTP) dans Supabase, puis relancer cette commande.");
+      console.error("Modèles refusés : brancher d'abord l'e-mail de la boutique (npm run email:boutique), puis relancer cette commande.");
       process.exit(2);
     }
     throw new Error(`Modèles : ${tplRes.status} ${JSON.stringify(err)}`);
