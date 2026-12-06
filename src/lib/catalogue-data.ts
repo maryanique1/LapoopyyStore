@@ -1,9 +1,10 @@
 import "server-only";
-import { cache } from "react";
+import { cacheLife, cacheTag } from "next/cache";
 import { AUDIENCE_LABEL, findCategory, type Audience, type CategorySlug } from "@/lib/catalogue";
 import { getDemoProducts } from "@/lib/catalogue-demo";
 import { matchesSearch, nameScore, searchTerms } from "@/lib/catalogue-search";
 import { isSupabaseConfigured } from "@/lib/env";
+import { createPublicClient } from "@/lib/supabase/public";
 import { createClient } from "@/lib/supabase/server";
 
 // Lecture du catalogue public : uniquement les articles en ligne (la base l'impose aussi, RLS).
@@ -67,61 +68,80 @@ function searchFields(p: CatalogueProduct, category: string | null | undefined) 
   ];
 }
 
+/** Étiquette du cache du catalogue : chaque action du back-office qui touche aux articles ou au stock la rafraîchit (updateTag). */
+export const CATALOGUE_TAG = "catalogue";
+
+type Listed = CatalogueProduct & { category: string | null; created_at: string };
+
+/**
+ * Tous les articles en ligne, avec leur catégorie : une seule lecture mise en cache, partagée par l'accueil, le catalogue,
+ * les fiches et les suggestions (le serveur de la base est loin de Cotonou). Droits d'un visiteur, sans cookies.
+ * La disponibilité (paiements en cours) n'est pas en cache : elle est lue à chaque visite (getAvailability).
+ */
+async function getPublishedProducts(): Promise<Listed[]> {
+  "use cache";
+  cacheTag(CATALOGUE_TAG);
+  cacheLife("hours");
+  const { data, error } = await createPublicClient()
+    .from("products")
+    .select(`${SELECT}, created_at, categories(slug)`)
+    .eq("status", "publiee")
+    .is("product_variants.deleted_at", null)
+    // Les articles mis en avant d'abord, puis les plus récents.
+    .order("featured", { ascending: false })
+    .order("created_at", { ascending: false })
+    .limit(2000);
+  if (error) throw new Error(`Catalogue : ${error.message}`);
+  return ((data ?? []) as unknown as (Row & { created_at: string; categories: { slug: string } | null })[]).map(({ categories, ...row }) => ({
+    ...toProduct(row),
+    created_at: row.created_at,
+    category: categories?.slug ?? null,
+  }));
+}
+
 /**
  * Articles en ligne, filtrés par catégorie (son adresse : « filles »…) et recherche.
- * La recherche se fait ici, mot à mot (voir catalogue-search) : le catalogue d'une boutique tient en une lecture.
+ * La recherche se fait ici, mot à mot (voir catalogue-search), sur la liste en cache.
  */
 export async function getCatalogue(
   filters: { categorie?: CategorySlug | null; q?: string; limit?: number; /** « recent » : sans mise en avant (Nouveautés). */ ordre?: "recent" } = {},
-) {
+): Promise<CatalogueProduct[]> {
   if (process.env.NODE_ENV === "development" && !isSupabaseConfigured) return getDemoProducts(filters);
-  const supabase = await createClient();
-  let query = supabase
-    .from("products")
-    .select(`${SELECT}, ${filters.categorie ? "categories!inner(slug)" : "categories(slug)"}`)
-    .eq("status", "publiee")
-    .is("product_variants.deleted_at", null);
-  if (filters.categorie) query = query.eq("categories.slug", filters.categorie);
-  const terms = searchTerms(filters.q ?? "");
-  // Les articles mis en avant d'abord, puis les plus récents (« Nouveautés » : les plus récents seulement).
-  if (filters.ordre !== "recent") query = query.order("featured", { ascending: false });
-  const { data, error } = await query
-    .order("created_at", { ascending: false })
-    .limit(terms.length ? 1000 : (filters.limit ?? 600));
-  if (!data?.length && process.env.NODE_ENV === "development") {
-    const demo = await getDemoProducts(filters);
-    if (demo.length) {
-      if (error) console.warn("Catalogue de développement : Supabase indisponible.", error.message);
-      return demo;
+  let all: Listed[];
+  try {
+    all = await getPublishedProducts();
+  } catch (e) {
+    if (process.env.NODE_ENV === "development") {
+      const demo = await getDemoProducts(filters);
+      if (demo.length) {
+        console.warn("Catalogue de développement : Supabase indisponible.", e instanceof Error ? e.message : e);
+        return demo;
+      }
     }
+    throw e;
   }
-  if (error) throw new Error(`Catalogue : ${error.message}`);
-  const products = ((data ?? []) as unknown as (Row & { categories: { slug: string } | null })[])
-    .map(({ categories, ...row }) => ({ product: toProduct(row), category: categories?.slug }))
-    .filter(({ product, category }) => matchesSearch(searchFields(product, category), terms))
-    .map(({ product }) => product)
-    .slice(0, filters.limit ?? 600);
-  if (terms.length) products.sort((a, b) => nameScore(b.name, terms) - nameScore(a.name, terms));
+  if (all.length === 0 && process.env.NODE_ENV === "development") {
+    const demo = await getDemoProducts(filters);
+    if (demo.length) return demo;
+  }
+  const terms = searchTerms(filters.q ?? "");
+  const products = all
+    .filter((p) => !filters.categorie || p.category === filters.categorie)
+    .filter((p) => matchesSearch(searchFields(p, p.category), terms));
+  // « Nouveautés » : les plus récents, sans tenir compte de la mise en avant.
+  if (filters.ordre === "recent") products.sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const list = products.slice(0, filters.limit ?? 600);
+  if (terms.length) list.sort((a, b) => nameScore(b.name, terms) - nameScore(a.name, terms));
   // Les articles disponibles d'abord, les vendus à la fin.
-  return products.sort((a, b) => Number(stockOf(b) > 0) - Number(stockOf(a) > 0));
+  return list.sort((a, b) => Number(stockOf(b) > 0) - Number(stockOf(a) > 0));
 }
 
-/** Un article en ligne, par son adresse. Une lecture par requête (page + titre de l'onglet). */
-export const getPiece = cache(async function getPiece(slug: string): Promise<CatalogueProduct | null> {
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("products")
-    .select(`${SELECT}, categories(slug)`)
-    .eq("status", "publiee")
-    .is("product_variants.deleted_at", null)
-    .eq("slug", slug)
-    .maybeSingle();
-  // Une panne n'est pas un article introuvable : l'erreur s'affiche (page « Réessayer »), pas la page 404.
-  if (error) throw new Error(`Article : ${error.message}`);
-  if (!data) return null;
-  const { categories, ...row } = data as unknown as Row & { categories: { slug: string } | null };
-  return { ...toProduct(row), category: categories?.slug ?? null };
-});
+/** Un article en ligne, par son adresse (lu dans la liste en cache). */
+export async function getPiece(slug: string): Promise<CatalogueProduct | null> {
+  // Une panne n'est pas un article introuvable : l'erreur remonte (page « Réessayer »), pas la page 404.
+  const all = await getPublishedProducts();
+  return all.find((p) => p.slug === slug) ?? null;
+}
 
 /**
  * Quantités réellement disponibles (stock moins les paiements en cours), par exemplaire.
@@ -156,23 +176,16 @@ export async function getCovers(productIds: string[]) {
   );
 }
 
-/** D'autres articles disponibles pour le même public, pour le bas de la fiche. */
-export async function getRelated(p: CatalogueProduct, limit = 4) {
-  const supabase = await createClient();
+/** D'autres articles disponibles pour le même public, pour le bas de la fiche (les plus récents). */
+export async function getRelated(p: CatalogueProduct, limit = 4): Promise<CatalogueProduct[]> {
   const audiences = p.audience === "mixte" ? ["fille", "garcon", "mixte"] : [p.audience, "mixte"];
-  const { data, error } = await supabase
-    .from("products")
-    .select(SELECT)
-    .eq("status", "publiee")
-    .is("product_variants.deleted_at", null)
-    .neq("id", p.id)
-    .in("audience", audiences)
-    .order("created_at", { ascending: false })
-    .limit(12);
   // Suggestions seulement : en panne, la fiche s'affiche sans elles.
-  if (error) console.error("[catalogue] suggestions :", error.message);
-  return ((data ?? []) as unknown as Row[])
-    .map(toProduct)
-    .filter((x) => stockOf(x) > 0)
+  const all = await getPublishedProducts().catch((e: unknown) => {
+    console.error("[catalogue] suggestions :", e instanceof Error ? e.message : e);
+    return [] as Listed[];
+  });
+  return all
+    .filter((x) => x.id !== p.id && audiences.includes(x.audience) && stockOf(x) > 0)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
     .slice(0, limit);
 }

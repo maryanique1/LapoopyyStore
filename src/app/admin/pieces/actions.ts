@@ -1,6 +1,6 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { logAdmin } from "@/lib/admin-log";
 import { GENERIC_ERROR } from "@/lib/auth/errors";
@@ -9,6 +9,7 @@ import { getCurrentUser, isAdminRole, type CurrentUser } from "@/lib/auth/sessio
 import { AUDIENCES, PRODUCTS_BUCKET, findCategory, miniPath, randomCode, slugify, type ProductStatus } from "@/lib/catalogue";
 import { UUID_RE } from "@/lib/order-errors";
 import { publicationKeepMessage, publicationMissingMessage } from "@/lib/publication";
+import { CATALOGUE_TAG } from "@/lib/catalogue-data";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -27,6 +28,11 @@ const NOT_ALLOWED = "Action réservée à l'équipe de la boutique.";
 const NOT_FOUND = "Article introuvable : il a peut-être été supprimé. Rechargez la page.";
 const VARIANT_NOT_FOUND = "Exemplaire introuvable : il a peut-être été supprimé. Rechargez la page.";
 const SUPER_ADMIN_ONLY = "Seul le super admin peut supprimer.";
+
+/** Le catalogue public est en cache : chaque modification le rafraîchit (et réaffiche la page, comme refresh). */
+function catalogueChanged() {
+  updateTag(CATALOGUE_TAG);
+}
 
 async function staff(): Promise<CurrentUser | null> {
   const user = await getCurrentUser();
@@ -194,7 +200,7 @@ export async function updateProduct(_prev: FormState, formData: FormData): Promi
     return { error: kept ?? (error ? GENERIC_ERROR : NOT_FOUND), values };
   }
   await logAdmin(actor, "piece_modifiee", "product", id, { nom: fields.name });
-  refresh();
+  catalogueChanged();
   return { success: "Modifications enregistrées." };
 }
 
@@ -233,7 +239,7 @@ export async function setProductStatus(_prev: FormState, formData: FormData): Pr
   if (!data) return { error: NOT_FOUND };
   const action = { publiee: "piece_publiee", brouillon: "piece_brouillon", archivee: "piece_archivee" }[status];
   await logAdmin(actor, action, "product", id, { nom: data.name });
-  refresh();
+  catalogueChanged();
   return {
     success: { publiee: "L'article est en ligne.", brouillon: "L'article est repassé en brouillon.", archivee: "Article archivé." }[status],
   };
@@ -271,8 +277,8 @@ export async function deleteProducts(_prev: FormState, formData: FormData): Prom
         .join(", ")}. Réessayez une fois la commande terminée.`
     : "";
   if (done === 0) return { error: keptText || "Article introuvable ou déjà supprimé." };
+  catalogueChanged();
   if (formData.get("depuis") === "fiche") redirect("/admin/pieces?supprime=1");
-  refresh();
   const doneText = done > 1 ? `${done} articles supprimés.` : "Article supprimé.";
   return keptText ? { error: `${doneText} ${keptText}` } : { success: `${doneText} Retrouvez-les dans « Supprimés ».` };
 }
@@ -318,7 +324,7 @@ export async function addVariant(_prev: FormState, formData: FormData): Promise<
     return { error: GENERIC_ERROR, values };
   }
   await logAdmin(actor, "exemplaire_ajoute", "variant", data.id, { taille: v.size ?? v.age_range, quantite: v.stock_qty });
-  refresh();
+  catalogueChanged();
   return { success: "Exemplaire ajouté." };
 }
 
@@ -357,7 +363,7 @@ export async function updateVariant(_prev: FormState, formData: FormData): Promi
     if (msg === GENERIC_ERROR) console.error("[exemplaires] modification :", error.message);
     return { error: msg, values };
   }
-  refresh();
+  catalogueChanged();
   return { success: "Exemplaire enregistré." };
 }
 
@@ -383,7 +389,7 @@ export async function deleteVariant(_prev: FormState, formData: FormData): Promi
     if (!code) console.error("[exemplaires] suppression :", error.message);
     return { error: code ? VARIANT_DELETE_ERRORS[code] : GENERIC_ERROR };
   }
-  refresh();
+  catalogueChanged();
   return { success: "Exemplaire supprimé." };
 }
 
@@ -397,6 +403,7 @@ export async function restoreVariant(formData: FormData) {
   const supabase = await createClient();
   const { error } = await supabase.rpc("restore_variant", { p_variant: id });
   if (error) console.error("[exemplaires] restauration :", error.message);
+  else catalogueChanged();
   redirect(error ? `${page}?erreur=1` : page);
 }
 
@@ -435,7 +442,7 @@ export async function setHangerPhoto(productId: string, path: string): Promise<P
   const old = before?.hanger_image_path as string | null | undefined;
   if (old && old !== path) await removePhotoFiles(supabase, [old]);
   await logAdmin(actor, old ? "photo_cintre_remplacee" : "photo_cintre_ajoutee", "product", productId, { nom: data.name });
-  refresh();
+  catalogueChanged();
   return {};
 }
 
@@ -455,7 +462,7 @@ export async function removeHangerPhoto(productId: string): Promise<PhotoResult>
   }
   if (before.hanger_image_path) await removePhotoFiles(supabase, [before.hanger_image_path as string]);
   await logAdmin(actor, "photo_cintre_retiree", "product", productId, { nom: before.name });
-  refresh();
+  catalogueChanged();
   return {};
 }
 
@@ -490,7 +497,7 @@ export async function addProductPhotos(productId: string, kind: "detail" | "vue_
     if (failed?.error) console.error("[photos] ordre des vues :", failed.error.message);
   }
   await logAdmin(actor, "photos_ajoutees", "product", productId, { type: kind === "vue_360" ? "vues 360°" : "détails", nombre: paths.length });
-  refresh();
+  catalogueChanged();
   return {};
 }
 
@@ -514,6 +521,6 @@ export async function removeProductPhotos(productId: string, ids: string[]): Pro
     type: rows[0].kind === "vue_360" ? "vues 360°" : "détails",
     nombre: rows.length,
   });
-  refresh();
+  catalogueChanged();
   return {};
 }

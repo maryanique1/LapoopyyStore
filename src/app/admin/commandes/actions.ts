@@ -1,10 +1,11 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refresh, updateTag } from "next/cache";
 import { logAdmin } from "@/lib/admin-log";
 import { GENERIC_ERROR } from "@/lib/auth/errors";
 import type { FormState } from "@/lib/auth/form-state";
 import { getCurrentUser, isAdminRole, type CurrentUser } from "@/lib/auth/session";
+import { CATALOGUE_TAG } from "@/lib/catalogue-data";
 import { UUID_RE } from "@/lib/order-errors";
 import { normalizeWhatsapp } from "@/lib/phone";
 import { createClient } from "@/lib/supabase/server";
@@ -61,7 +62,7 @@ export async function validatePayment(_prev: FormState, formData: FormData): Pro
   const supabase = await createClient();
   const { error } = await supabase.rpc("validate_payment", { p_order: order });
   if (error) return { error: errorMessage(error) };
-  refresh();
+  updateTag(CATALOGUE_TAG); // le stock baisse : le catalogue en cache est rafraîchi (et la page réaffichée)
   return { success: "Paiement validé." };
 }
 

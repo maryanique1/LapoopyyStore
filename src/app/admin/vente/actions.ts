@@ -1,11 +1,12 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { updateTag } from "next/cache";
 import { GENERIC_ERROR } from "@/lib/auth/errors";
 import type { FormState } from "@/lib/auth/form-state";
 import { getCurrentUser, isAdminRole } from "@/lib/auth/session";
 import { UUID_RE } from "@/lib/order-errors";
 import { createClient } from "@/lib/supabase/server";
+import { CATALOGUE_TAG } from "@/lib/catalogue-data";
 
 // Vente au comptoir : l'exemplaire sort du stock (et du site s'il n'en reste plus), au prix encaissé.
 // La base revérifie le rôle, le stock et les paiements en ligne en cours, et tient le journal.
@@ -56,7 +57,7 @@ export async function recordShopSale(_prev: FormState, formData: FormData): Prom
     if (!code) console.error("[vente boutique]", error.message);
     return { error: code ? ERRORS[code] : GENERIC_ERROR, values };
   }
-  refresh();
+  updateTag(CATALOGUE_TAG); // le stock baisse : le catalogue en cache est rafraîchi (et la page réaffichée)
   const left = Number(data);
   return {
     success: left > 0 ? `Vente enregistrée. Il en reste ${left} en stock.` : "Vente enregistrée. C'était le dernier exemplaire : il n'est plus proposé sur le site.",
