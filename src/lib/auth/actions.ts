@@ -97,6 +97,60 @@ export async function signUp(_prev: FormState, formData: FormData): Promise<Form
   };
 }
 
+// --- Connexion avec Google ---------------------------------------------------
+
+/**
+ * « Continuer avec Google » : part chez Google, qui renvoie sur /auth/confirm avec un code ; la session s'ouvre là.
+ * Premier passage : le compte est créé (client), puis /compte/finir-inscription demande le numéro WhatsApp.
+ */
+export async function signInWithGoogle(formData: FormData) {
+  const suite = safeNext(formData.get("suite"));
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: "google",
+    options: {
+      redirectTo: suite ? confirmUrl(suite) : `${siteUrl}/auth/confirm`,
+      // Toujours proposer le choix du compte Google (téléphone partagé en famille).
+      queryParams: { prompt: "select_account" },
+    },
+  });
+  if (error || !data.url) {
+    console.error("[auth] Google :", error?.message);
+    redirect(`/connexion?google=erreur${suite ? `&suite=${encodeURIComponent(suite)}` : ""}`);
+  }
+  redirect(data.url);
+}
+
+/** Après une première connexion avec Google : le numéro WhatsApp (obligatoire) et l'accord pour les alertes. */
+export async function finishSignup(_prev: FormState, formData: FormData): Promise<FormState> {
+  const user = await getCurrentUser();
+  if (!user) redirect("/connexion?suite=/compte/finir-inscription");
+
+  const fullName = text(formData, "full_name").replace(/\s+/g, " ");
+  const whatsappRaw = text(formData, "whatsapp");
+  const optIn = formData.get("whatsapp_opt_in") === "on";
+  const next = safeNext(formData.get("suite")) ?? "/compte";
+  const values = { full_name: fullName, whatsapp: whatsappRaw, whatsapp_opt_in: optIn ? "on" : "" };
+
+  const whatsapp = normalizeWhatsapp(whatsappRaw);
+  const fieldErrors: FormState["fieldErrors"] = {};
+  if (fullName.length < 2) fieldErrors.full_name = "Indiquez votre nom.";
+  else if (fullName.length > 80) fieldErrors.full_name = "Nom trop long (80 caractères au plus).";
+  if (!whatsapp) fieldErrors.whatsapp = "Numéro WhatsApp non valide. Exemple : 01 97 00 00 00, ou +33 6 12 34 56 78.";
+  if (Object.keys(fieldErrors).length) return { fieldErrors, values };
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("profiles")
+    .update({ full_name: fullName, whatsapp_phone: whatsapp, whatsapp_opt_in: optIn })
+    .eq("id", user.id);
+  if (error) {
+    console.error("[auth] fin d'inscription :", error.message);
+    return { error: GENERIC_ERROR, values };
+  }
+  redirect(next);
+}
+
 // --- Mot de passe oublié -----------------------------------------------------
 
 export async function requestPasswordReset(_prev: FormState, formData: FormData): Promise<FormState> {

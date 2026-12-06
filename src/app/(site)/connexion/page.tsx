@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AuthCard, FormSkeleton } from "@/components/auth-card";
+import { GoogleSignIn } from "@/components/google-sign-in";
+import { isGoogleEnabled } from "@/lib/auth/google";
 import { safeNext } from "@/lib/auth/redirect";
 import { hasSession } from "@/lib/auth/session";
 import { LoginForm } from "./login-form";
@@ -26,6 +28,15 @@ async function LoginLoader({ searchParams }: Pick<PageProps<"/connexion">, "sear
   const notice =
     params.lien === "invalide"
       ? "Ce lien a expiré ou a déjà servi. Si vous veniez de créer votre compte, connectez-vous ; sinon, demandez un nouveau lien avec « Mot de passe oublié »."
-      : undefined;
-  return <LoginForm suite={suite ?? ""} notice={notice} />;
+      : params.google === "annule" || params.google === "erreur"
+        ? "La connexion avec Google n'a pas abouti. Réessayez, ou connectez-vous avec votre email."
+        : params.compte === "desactive"
+          ? "Ce compte est désactivé. Écrivez-nous sur WhatsApp."
+          : undefined;
+  return (
+    <>
+      {(await isGoogleEnabled()) && <GoogleSignIn suite={suite ?? ""} />}
+      <LoginForm suite={suite ?? ""} notice={notice} />
+    </>
+  );
 }

@@ -81,10 +81,12 @@ export function homeOf(role: Role) {
 /**
  * Réservé aux clients. L'équipe n'a que le back-office (pas de panier ni de commandes) :
  * un admin qui veut acheter crée un compte client avec une autre adresse email.
+ * Un client sans numéro WhatsApp (compte créé avec Google) le donne d'abord : il est obligatoire.
  */
 export async function requireClient(suite: string): Promise<CurrentUser> {
   const user = await requireUser(suite);
   if (isAdminRole(user.role)) redirect("/admin");
+  if (!user.whatsappPhone) redirect(`/compte/finir-inscription?suite=${encodeURIComponent(suite)}`);
   return user;
 }
 

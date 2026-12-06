@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AuthCard, FormSkeleton } from "@/components/auth-card";
+import { GoogleSignIn } from "@/components/google-sign-in";
+import { isGoogleEnabled } from "@/lib/auth/google";
 import { safeNext } from "@/lib/auth/redirect";
 import { hasSession } from "@/lib/auth/session";
 import { SignupForm } from "./signup-form";
@@ -25,5 +27,10 @@ async function SignupLoader({ searchParams }: Pick<PageProps<"/inscription">, "s
   const params = await searchParams;
   const suite = safeNext(typeof params.suite === "string" ? params.suite : null);
   if (await hasSession()) redirect(suite ?? "/compte");
-  return <SignupForm suite={suite ?? ""} />;
+  return (
+    <>
+      {(await isGoogleEnabled()) && <GoogleSignIn suite={suite ?? ""} />}
+      <SignupForm suite={suite ?? ""} />
+    </>
+  );
 }
