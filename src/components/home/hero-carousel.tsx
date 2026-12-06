@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import accessoires from "../../../public/accueil/hero-accessoires.webp";
 import enfants from "../../../public/accueil/hero-enfants.webp";
 import facade from "../../../public/accueil/hero-accueil-facade.webp";
+import piecesUniques from "../../../public/accueil/hero-pieces-uniques.webp";
 
 type Slide = {
   id: string;
@@ -59,6 +60,20 @@ const SLIDES: Slide[] = [
     image: accessoires,
     position: "object-[96%_50%] lg:object-[50%_62%]",
   },
+  {
+    id: "pieces-uniques",
+    eyebrow: "Pièces uniques",
+    title: (
+      <>
+        Un coup de cœur <span className="text-jaune-vif lg:block">déjà vendu ?</span>
+      </>
+    ),
+    text: "La plupart de nos articles sont des pièces uniques. Demandez-le-nous : nous pouvons le commander pour vous au prochain arrivage.",
+    cta: { href: "/contact", label: "Demander un article" },
+    image: piecesUniques,
+    // Vraies pièces de la boutique en mosaïque, à droite : entière sur téléphone, à droite du texte sur grand écran.
+    position: "object-right lg:object-[70%_50%]",
+  },
 ];
 
 const DELAY = 6500;
@@ -71,7 +86,7 @@ function subscribeReduced(onChange: () => void) {
 }
 
 /**
- * Bandeau de l'accueil : trois images qui défilent. Sur grand écran, l'image en fond sur toute la largeur et le
+ * Bandeau de l'accueil : quatre images qui défilent. Sur grand écran, l'image en fond sur toute la largeur et le
  * texte par-dessus, à gauche (ni voile, ni flou, ni ombre) ; sur téléphone, le texte sous l'image.
  * Défilement automatique, suspendu au survol et au clavier ; jamais si l'appareil demande moins d'animations.
  */
@@ -139,7 +154,7 @@ export function HeroCarousel() {
       {/* Entre 1024 et 1280 px, le texte commence trop près du bord : pas de rond jaune. */}
       <span className="absolute -left-12 -top-12 size-28 rounded-full bg-jaune-vif lg:hidden xl:-left-16 xl:-top-16 xl:block xl:size-40" aria-hidden />
 
-      {/* Textes : les trois occupent la même case (pas de saut de hauteur d'une image à l'autre). */}
+      {/* Textes : tous occupent la même case (pas de saut de hauteur d'une image à l'autre). */}
       <div className="relative flex grow flex-col lg:absolute lg:inset-0">
         <div className="mx-auto grid w-full max-w-6xl grow content-center gap-6 px-4 pb-8 pt-6 sm:px-8 lg:h-full lg:gap-7 lg:py-10">
           <div className="grid">
