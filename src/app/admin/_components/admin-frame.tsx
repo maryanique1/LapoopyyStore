@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import {
   Boxes,
   LayoutDashboard,
+  Receipt,
   ScrollText,
   Search,
   Settings,
@@ -42,6 +43,9 @@ export function AdminNav() {
         </NavLink>
         <NavLink href="/admin/pieces" icon={<Shirt />}>
           Articles
+        </NavLink>
+        <NavLink href="/admin/vente" icon={<Receipt />}>
+          Vente en boutique
         </NavLink>
         <NavLink href="/admin/stock" icon={<Boxes />}>
           Stock

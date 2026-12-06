@@ -418,6 +418,32 @@ await as(ids.c3, async () => {
   check("panier : article passé en prix sur demande, plus commandable", line?.state === "sur_demande", line?.state);
 });
 
+// --- Vente en boutique : prix de la vente gardé, prix sur demande à saisir -----------------------
+const vComptoir = await as(ids.admin, async () => {
+  const cat = await one("select id from public.categories where slug = 'chaussures-accessoires'");
+  const p = await one(
+    "insert into public.products (category_id, name, slug, price, price_on_request, status) values ($1, 'Serre-tête', 'serre-tete', 0, true, 'publiee') returning id",
+    [cat.id],
+  );
+  return (await one("insert into public.product_variants (product_id, reference, stock_qty) values ($1, 'LPS-0005', 3) returning id", [p.id])).id;
+});
+await as(ids.admin, async () => {
+  const before = Number((await one("select public.admin_dashboard() d")).d.revenue_shop);
+  await expectError("vente en boutique : prix à saisir pour un article sur demande", "PRIX_INVALIDE", () =>
+    db.query("select public.record_shop_sale($1, 1)", [vComptoir]),
+  );
+  const left = (await one("select public.record_shop_sale($1, 2, 'Payé en espèces', 3000) n", [vComptoir])).n;
+  check("vente en boutique au prix saisi : stock baisse de 2", left === 1, String(left));
+  const m = await one("select unit_price, note from public.stock_movements where variant_id = $1 and type = 'vente_boutique'", [vComptoir]);
+  check("vente en boutique : prix unitaire et note gardés", m?.unit_price === 3000 && m?.note === "Payé en espèces", JSON.stringify(m));
+  await db.query("update public.products set price = 9000, price_on_request = false where slug = 'serre-tete'");
+  const after = Number((await one("select public.admin_dashboard() d")).d.revenue_shop);
+  check("CA boutique au prix de la vente, même après un changement de prix", after - before === 6000, `${before} → ${after}`);
+});
+await as(ids.c3, () =>
+  expectError("vente en boutique : réservée à l'équipe", "RESERVE_ADMIN", () => db.query("select public.record_shop_sale($1, 1, null, 1)", [vComptoir])),
+);
+
 // --- Bilan ---------------------------------------------------------------------------
 console.log(`\n${passed} vérifications réussies, ${failures.length} échec(s).`);
 for (const f of failures) console.log("  ÉCHEC :", f);

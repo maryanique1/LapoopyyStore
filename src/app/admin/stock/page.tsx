@@ -62,7 +62,9 @@ async function StockView() {
       .order("created_at", { ascending: false })
       .limit(25),
   ]);
-  if (statsRes.error) throw new Error(`Stock : ${statsRes.error.message}`);
+  // Une lecture en échec afficherait un inventaire vide : la page d'erreur propose de réessayer.
+  const failed = statsRes.error ?? variantsRes.error ?? movesRes.error;
+  if (failed) throw new Error(`Stock : ${failed.message}`);
   const s = statsRes.data as Stats;
   const variants = (variantsRes.data ?? []) as unknown as VariantRow[];
   const moves = (movesRes.data ?? []) as unknown as MovementRow[];
