@@ -7,7 +7,7 @@ import { Card, EmptyState, PageHeader, Pill } from "@/components/dashboard/ui";
 import { requireSuperAdmin } from "@/lib/auth/session";
 import { getAdminCategories } from "@/lib/categories";
 import { formatPhone } from "@/lib/phone";
-import { readShopSettings } from "@/lib/shop";
+import { readShopSettings } from "@/lib/shop-settings";
 import { createClient } from "@/lib/supabase/server";
 import { deleteDepositAccount, setDepositAccountActive } from "../actions";
 import { CategoriesForm, DepositAccountForm, SettingsForm, type CategoryRow } from "./settings-forms";

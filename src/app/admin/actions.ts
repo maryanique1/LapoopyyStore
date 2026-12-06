@@ -11,7 +11,9 @@ import { MOBILE_MONEY_OPERATORS } from "@/lib/format";
 import { UUID_RE } from "@/lib/order-errors";
 import { OPERATORS_TAG } from "@/lib/payment-operators";
 import { normalizeWhatsapp } from "@/lib/phone";
-import { SHOP_TAG, SOCIAL_KEYS, type SocialKey } from "@/lib/shop";
+import { SHOP_TAG } from "@/lib/shop";
+import { SOCIAL_KEYS, type SocialKey } from "@/lib/shop-settings";
+import { socialUrl } from "@/lib/social-url";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -153,25 +155,6 @@ export async function resendAdminInvite(formData: FormData) {
 
 /** Lignes d'horaires du formulaire (« Lun – Sam » / « 9h00 – 21h00 ») : autant que dans SettingsForm. */
 const HOURS_ROWS = 4;
-
-const SOCIAL_HOSTS: Record<SocialKey, RegExp> = {
-  facebook: /(^|\.)(facebook\.com|fb\.com|fb\.me)$/,
-  instagram: /(^|\.)instagram\.com$/,
-  tiktok: /(^|\.)tiktok\.com$/,
-};
-
-/** Lien d'un réseau : vide (réseau masqué), l'adresse complète en https, ou null si ce n'est pas une page de ce réseau. */
-function socialUrl(raw: string, key: SocialKey): string | null {
-  if (!raw) return "";
-  try {
-    const url = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
-    if (!SOCIAL_HOSTS[key].test(url.hostname) || raw.length > 200) return null;
-    url.protocol = "https:";
-    return url.toString();
-  } catch {
-    return null;
-  }
-}
 
 export async function saveSettings(_prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await superAdmin();

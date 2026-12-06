@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import type { SocialKey, Socials } from "@/lib/shop";
+import type { SocialKey, Socials } from "@/lib/shop-settings";
 
 // Réseaux de la boutique : liens réglés dans « Paramètres boutique » (getShopInfo).
 // Les icônes sont dessinées ici : la bibliothèque d'icônes du site n'a pas les logos des marques.

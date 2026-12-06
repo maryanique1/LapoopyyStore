@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test": "node --conditions=react-server --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./tests/unit/setup.mjs --test \"tests/unit/**/*.test.ts\"",
     "test:db": "node supabase/tests/db.test.mjs",
     "db:migrate": "node scripts/db-migrate.mjs",
     "emails:auth": "node scripts/emails-auth.mjs",

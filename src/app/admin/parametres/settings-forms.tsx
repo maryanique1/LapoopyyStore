@@ -5,7 +5,7 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 import { Field, FormMessage, SelectField, SubmitButton, TextAreaField } from "@/components/forms";
 import { initialFormState } from "@/lib/auth/form-state";
 import { MOBILE_MONEY_OPERATORS } from "@/lib/format";
-import type { OpeningHours, Socials } from "@/lib/shop";
+import type { OpeningHours, Socials } from "@/lib/shop-settings";
 import { addDepositAccount, saveCategories, saveSettings } from "../actions";
 
 /** Lignes d'horaires : autant que dans saveSettings. */
