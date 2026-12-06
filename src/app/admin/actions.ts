@@ -11,6 +11,7 @@ import { MOBILE_MONEY_OPERATORS } from "@/lib/format";
 import { UUID_RE } from "@/lib/order-errors";
 import { OPERATORS_TAG } from "@/lib/payment-operators";
 import { normalizeWhatsapp } from "@/lib/phone";
+import { SHOP_TAG, SOCIAL_KEYS, type SocialKey } from "@/lib/shop";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -150,6 +151,28 @@ export async function resendAdminInvite(formData: FormData) {
 
 // --- Paramètres de la boutique ---------------------------------------------------------------
 
+/** Lignes d'horaires du formulaire (« Lun – Sam » / « 9h00 – 21h00 ») : autant que dans SettingsForm. */
+const HOURS_ROWS = 4;
+
+const SOCIAL_HOSTS: Record<SocialKey, RegExp> = {
+  facebook: /(^|\.)(facebook\.com|fb\.com|fb\.me)$/,
+  instagram: /(^|\.)instagram\.com$/,
+  tiktok: /(^|\.)tiktok\.com$/,
+};
+
+/** Lien d'un réseau : vide (réseau masqué), l'adresse complète en https, ou null si ce n'est pas une page de ce réseau. */
+function socialUrl(raw: string, key: SocialKey): string | null {
+  if (!raw) return "";
+  try {
+    const url = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
+    if (!SOCIAL_HOSTS[key].test(url.hostname) || raw.length > 200) return null;
+    url.protocol = "https:";
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
 export async function saveSettings(_prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await superAdmin();
   if (!actor) return { error: NOT_ALLOWED };
@@ -158,9 +181,33 @@ export async function saveSettings(_prev: FormState, formData: FormData): Promis
   const address = text(formData, "shop_address").replace(/\s+/g, " ");
   const minutesRaw = text(formData, "payment_lock_minutes");
   const alert = text(formData, "alert_text").replace(/\s+/g, " ");
-  const values = { whatsapp_number: whatsappRaw, shop_address: address, payment_lock_minutes: minutesRaw, alert_text: alert };
+  const values: Record<string, string> = { whatsapp_number: whatsappRaw, shop_address: address, payment_lock_minutes: minutesRaw, alert_text: alert };
 
   const fieldErrors: FormState["fieldErrors"] = {};
+
+  // Horaires : une ligne = des jours et des heures ; les lignes vides sont ignorées.
+  const hours: { days: string; hours: string }[] = [];
+  for (let i = 0; i < HOURS_ROWS; i++) {
+    const days = text(formData, `hours_days_${i}`).replace(/\s+/g, " ");
+    const time = text(formData, `hours_time_${i}`).replace(/\s+/g, " ");
+    values[`hours_days_${i}`] = days;
+    values[`hours_time_${i}`] = time;
+    if (!days && !time) continue;
+    if (!days || !time) fieldErrors[`hours_${i}`] = "Remplissez les jours et les heures (ou « fermé »), ou videz la ligne.";
+    else if (days.length > 30 || time.length > 40) fieldErrors[`hours_${i}`] = "Ligne trop longue.";
+    else hours.push({ days, hours: time });
+  }
+  if (hours.length === 0 && !Object.keys(fieldErrors).some((k) => k.startsWith("hours_"))) fieldErrors.hours_0 = "Indiquez au moins une ligne d'horaires.";
+
+  // Réseaux : un lien vide masque l'icône du réseau sur le site.
+  const socials = {} as Record<SocialKey, string>;
+  for (const k of SOCIAL_KEYS) {
+    const raw = text(formData, `social_${k}`);
+    values[`social_${k}`] = raw;
+    const url = socialUrl(raw, k);
+    if (url === null) fieldErrors[`social_${k}`] = "Collez l'adresse de la page (copiée depuis l'application ou le navigateur), ou laissez vide.";
+    else socials[k] = url;
+  }
   const whatsapp = whatsappRaw ? normalizeWhatsapp(whatsappRaw) : "";
   if (whatsapp === null) fieldErrors.whatsapp_number = "Numéro non valide. Exemple : 01 53 76 52 52.";
   if (address.length > 200) fieldErrors.shop_address = "Adresse trop longue (200 caractères au plus).";
@@ -178,6 +225,8 @@ export async function saveSettings(_prev: FormState, formData: FormData): Promis
       { key: "shop_address", value: address, is_public: true, updated_at: now },
       { key: "payment_lock_minutes", value: minutes, is_public: true, updated_at: now },
       { key: "alert_text", value: alert, is_public: true, updated_at: now },
+      { key: "opening_hours", value: hours, is_public: true, updated_at: now },
+      { key: "social_links", value: socials, is_public: true, updated_at: now },
     ],
     { onConflict: "key" },
   );
@@ -185,9 +234,14 @@ export async function saveSettings(_prev: FormState, formData: FormData): Promis
     console.error("[paramètres]", error.message);
     return { error: GENERIC_ERROR, values };
   }
-  await logAdmin(actor, "parametres_modifies", "settings", "boutique", { whatsapp_number: whatsapp, payment_lock_minutes: minutes });
-  refresh();
-  return { success: "Paramètres enregistrés.", values: { ...values, whatsapp_number: whatsapp ?? "" } };
+  await logAdmin(actor, "parametres_modifies", "settings", "boutique", {
+    whatsapp_number: whatsapp,
+    payment_lock_minutes: minutes,
+    horaires: hours.map((h) => `${h.days} : ${h.hours}`).join(" · "),
+  });
+  // Numéro, adresse, horaires et réseaux relus partout (en-tête, pied de page, contact…), et cette page aussi.
+  updateTag(SHOP_TAG);
+  return { success: "Paramètres enregistrés." };
 }
 
 // --- Catégories ----------------------------------------------------------------------------------------

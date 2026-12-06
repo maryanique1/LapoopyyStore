@@ -1,6 +1,7 @@
 import type { ComponentType } from "react";
+import type { SocialKey, Socials } from "@/lib/shop";
 
-// Réseaux de la boutique (liens donnés par la boutique, sans les paramètres de suivi).
+// Réseaux de la boutique : liens réglés dans « Paramètres boutique » (getShopInfo).
 // Les icônes sont dessinées ici : la bibliothèque d'icônes du site n'a pas les logos des marques.
 
 type IconProps = { className?: string };
@@ -53,16 +54,20 @@ export function WhatsAppIcon({ className }: IconProps) {
 
 export type Social = { name: string; href: string; bg: string; Icon: ComponentType<IconProps> };
 
-export const SOCIAL_LINKS: Social[] = [
-  { name: "Facebook", href: "https://www.facebook.com/share/1Dpq3Fna8a/", bg: "bg-[#1877f2]", Icon: FacebookIcon },
-  {
+const NETWORKS: Record<SocialKey, Omit<Social, "href">> = {
+  facebook: { name: "Facebook", bg: "bg-[#1877f2]", Icon: FacebookIcon },
+  instagram: {
     name: "Instagram",
-    href: "https://www.instagram.com/l.s_showroom_229/",
     bg: "bg-[radial-gradient(circle_at_30%_107%,#fdf497_0%,#fdf497_5%,#fd5949_45%,#d6249f_60%,#285aeb_90%)]",
     Icon: InstagramIcon,
   },
-  { name: "TikTok", href: "https://www.tiktok.com/@lapoopyy.store229", bg: "bg-black", Icon: TikTokIcon },
-];
+  tiktok: { name: "TikTok", bg: "bg-black", Icon: TikTokIcon },
+};
+
+/** Les réseaux renseignés (un lien vide masque le réseau), dans l'ordre Facebook, Instagram, TikTok. */
+export function socialLinks(socials: Socials): Social[] {
+  return (Object.keys(NETWORKS) as SocialKey[]).flatMap((k) => (socials[k] ? [{ ...NETWORKS[k], href: socials[k] }] : []));
+}
 
 /** Pastille ronde d'un réseau, ouverte dans un nouvel onglet. `className` règle la taille (size-*). */
 export function SocialButton({ social: { name, href, bg, Icon }, className = "size-11" }: { social: Social; className?: string }) {

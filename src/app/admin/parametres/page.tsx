@@ -7,6 +7,7 @@ import { Card, EmptyState, PageHeader, Pill } from "@/components/dashboard/ui";
 import { requireSuperAdmin } from "@/lib/auth/session";
 import { getAdminCategories } from "@/lib/categories";
 import { formatPhone } from "@/lib/phone";
+import { readShopSettings } from "@/lib/shop";
 import { createClient } from "@/lib/supabase/server";
 import { deleteDepositAccount, setDepositAccountActive } from "../actions";
 import { CategoriesForm, DepositAccountForm, SettingsForm, type CategoryRow } from "./settings-forms";
@@ -38,6 +39,8 @@ async function SettingsView({ searchParams }: Pick<PageProps<"/admin/parametres"
   if (readError) throw new Error(`Paramètres : ${readError.message}`);
   const settings = Object.fromEntries((settingsRes.data ?? []).map((r) => [r.key, r.value])) as Record<string, unknown>;
   const accounts = (accountsRes.data ?? []) as Account[];
+  // Horaires et réseaux : ceux d'origine tant qu'ils n'ont pas été enregistrés ici.
+  const { hours, socials } = readShopSettings(settingsRes.data ?? []);
   const whatsapp = typeof settings.whatsapp_number === "string" ? settings.whatsapp_number : "";
   const online = new Map<string, number>();
   for (const p of (onlineRes.data ?? []) as { category_id: string | null }[]) {
@@ -62,6 +65,8 @@ async function SettingsView({ searchParams }: Pick<PageProps<"/admin/parametres"
             address={typeof settings.shop_address === "string" ? settings.shop_address : ""}
             lockMinutes={Number(settings.payment_lock_minutes ?? 15)}
             alertText={typeof settings.alert_text === "string" ? settings.alert_text : ""}
+            hours={hours}
+            socials={socials}
           />
         </Card>
 

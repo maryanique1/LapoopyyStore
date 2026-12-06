@@ -5,11 +5,55 @@
 //
 // Les liens arrivent sur /auth/confirm avec ?token_hash=…&type=… : le lien marche même ouvert sur un autre
 // appareil que celui de l'inscription. Ils partent de l'adresse du site réglée dans Supabase (« Site URL »).
+//
+// Le numéro WhatsApp et l'adresse du pied des e-mails sont lus dans « Paramètres boutique » au moment de lancer
+// le script : après un changement de numéro ou d'adresse, relancer `npm run emails:auth -- --envoyer`.
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+if (existsSync(".env.local")) process.loadEnvFile(".env.local");
+
 const SITE = "https://lapoopyy-store.vercel.app";
-const WHATSAPP = { display: "+229 01 53 76 52 52", digits: "2290153765252" };
+
+/** Coordonnées des paramètres (lecture publique) ; celles d'origine si la base ne répond pas. */
+async function shopContact() {
+  const fallback = { phone: "+2290153765252", address: "" };
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key) {
+    console.warn("Paramètres non lus (adresse Supabase ou clé publique absente) : coordonnées d'origine.");
+    return fallback;
+  }
+  const res = await fetch(`${url}/rest/v1/settings?select=key,value&key=in.(whatsapp_number,shop_address)`, {
+    headers: { apikey: key, Authorization: `Bearer ${key}` },
+  }).catch(() => null);
+  if (!res?.ok) {
+    console.warn(`Paramètres non lus (${res?.status ?? "réseau"}) : coordonnées d'origine.`);
+    return fallback;
+  }
+  const rows = await res.json();
+  const get = (k) => {
+    const v = rows.find((r) => r.key === k)?.value;
+    return typeof v === "string" ? v.trim() : "";
+  };
+  return { phone: get("whatsapp_number") || fallback.phone, address: get("shop_address") };
+}
+
+/** Texte sûr dans le HTML, accents en entités (comme le reste des modèles : lus partout, quel que soit l'encodage). */
+const escapeHtml = (s) =>
+  s
+    .replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c])
+    .replace(/[^\x00-\x7f]/gu, (c) => `&#${c.codePointAt(0)};`);
+
+const contact = await shopContact();
+const digits = contact.phone.replace(/\D/g, "");
+/** « +229 01 53 76 52 52 » (comme sur le site). */
+const WHATSAPP = {
+  digits,
+  display: digits.startsWith("229") ? `+229 ${digits.slice(3).replace(/(\d{2})(?=\d)/g, "$1 ")}` : `+${digits}`,
+};
+const ADDRESS = contact.address ? escapeHtml(contact.address) : "Fidjross&egrave;, Cotonou";
+console.log(`Pied des e-mails : ${contact.address || "Fidjrossè, Cotonou"} · WhatsApp ${WHATSAPP.display}`);
 const FONT = "'Nunito','Arial Rounded MT Bold','Helvetica Neue',Arial,sans-serif";
 const C = { jaune: "#f8cc00", ciel: "#009bf5", rose: "#ff0080", vert: "#53c900", marine: "#101a3d", encre: "#2d2d2d", gris: "#6b6b6b", rosePale: "#fde7f4", lien: "#0a5f8f" };
 
@@ -121,7 +165,7 @@ function html(t) {
   <tr><td><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>${stripe}</tr></table></td></tr>
   <tr><td align="center" style="background:${C.marine};padding:22px 32px;font-family:${FONT};font-size:13px;line-height:1.7;color:#ffffff;">
     <strong>Lapoopyy Store</strong> &middot; la mode des enfants de 0 &agrave; 12 ans<br>
-    Fidjross&egrave;, Cotonou &middot; WhatsApp <a href="https://wa.me/${WHATSAPP.digits}" style="color:${C.jaune};text-decoration:none;white-space:nowrap;">${WHATSAPP.display}</a><br>
+    ${ADDRESS} &middot; WhatsApp <a href="https://wa.me/${WHATSAPP.digits}" style="color:${C.jaune};text-decoration:none;white-space:nowrap;">${WHATSAPP.display}</a><br>
     <a href="{{ .SiteURL }}" style="color:${C.jaune};">Visiter la boutique</a>
   </td></tr>
 </table>
@@ -138,7 +182,6 @@ for (const t of TEMPLATES) writeFileSync(join(dir, `${t.name}.html`), html(t));
 console.log(`Modèles écrits dans ${dir} : ${TEMPLATES.map((t) => t.name).join(", ")}.`);
 
 if (process.argv.includes("--envoyer")) {
-  if (existsSync(".env.local")) process.loadEnvFile(".env.local");
   const token = process.env.SUPABASE_ACCESS_TOKEN;
   const ref = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "https://x").hostname.split(".")[0];
   if (!token || !ref) {

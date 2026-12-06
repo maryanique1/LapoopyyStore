@@ -6,10 +6,10 @@ import { Clock, MapPin, Truck, Wallet } from "lucide-react";
 import { ContactForm } from "@/components/contact/contact-form";
 import { LapoopyyWordmark, StoreWordmark } from "@/components/lapoopyy-wordmark";
 import { ScreenHero } from "@/components/screen-hero";
-import { SOCIAL_LINKS, SocialButton, WhatsAppIcon } from "@/components/social-links";
+import { SocialButton, socialLinks, WhatsAppIcon } from "@/components/social-links";
 import { whatsappLink } from "@/lib/format";
 import { getPaymentOperators, operatorsText } from "@/lib/payment-operators";
-import { getShopInfo } from "@/lib/shop";
+import { getShopInfo, type Socials } from "@/lib/shop";
 import hero from "../../../../public/accueil/hero-a-propos.webp";
 
 export const metadata: Metadata = {
@@ -95,15 +95,9 @@ function HeroDecor() {
 
 // --- Coordonnées, message et réseaux ------------------------------------------------------------------------
 
-/** Horaires de la boutique (donnés par la boutique). */
-const OPENING_HOURS = [
-  { days: "Lun – Sam", hours: "9h00 – 21h00" },
-  { days: "Dim", hours: "fermé" },
-];
-
-/** Le numéro et l'adresse sont ceux des « Paramètres boutique ». À placer sous <Suspense>. */
+/** Le numéro, l'adresse, les horaires et les réseaux sont ceux des « Paramètres boutique ». */
 async function ContactBlock() {
-  const { phone, phoneDisplay, address } = await getShopInfo();
+  const { phone, phoneDisplay, address, hours, socials } = await getShopInfo();
 
   return (
     <div className="mx-auto grid max-w-7xl grid-cols-1 gap-12 lg:grid-cols-[20rem_1fr] lg:gap-10 xl:grid-cols-[20rem_1fr_15rem]">
@@ -125,9 +119,10 @@ async function ContactBlock() {
           </a>
         </Detail>
         <Detail icon={<Clock />} tone="bg-[linear-gradient(135deg,#b25cf7_0%,#7e22ce_100%)]" title="Horaires d'ouverture">
-          {OPENING_HOURS.map(({ days, hours }) => (
-            <span key={days} className="block">
-              {days}&nbsp;: {hours}
+          {hours.map((h) => (
+            <span key={h.days} className="block">
+              {h.days}
+              {h.hours && <>&nbsp;: {h.hours}</>}
             </span>
           ))}
         </Detail>
@@ -146,7 +141,7 @@ async function ContactBlock() {
         <ContactForm phone={phone} />
       </div>
 
-      <FollowUs phone={phone} />
+      <FollowUs phone={phone} socials={socials} />
     </div>
   );
 }
@@ -166,7 +161,7 @@ function Detail({ icon, tone, title, children }: { icon: ReactNode; tone: string
 }
 
 /** « Suivez-nous » : les réseaux de la boutique et WhatsApp. */
-function FollowUs({ phone }: { phone: string }) {
+function FollowUs({ phone, socials }: { phone: string; socials: Socials }) {
   return (
     <aside
       aria-labelledby="titre-suivez"
@@ -178,7 +173,7 @@ function FollowUs({ phone }: { phone: string }) {
         </h2>
         <p className="mt-3 text-[17px] leading-snug text-marine/85">Restez informé de nos nouveautés, promotions et offres exclusives&nbsp;!</p>
         <ul className="mt-5 flex flex-wrap justify-center gap-2 sm:justify-start xl:justify-center">
-          {SOCIAL_LINKS.map((s) => (
+          {socialLinks(socials).map((s) => (
             <li key={s.name}>
               <SocialButton social={s} />
             </li>

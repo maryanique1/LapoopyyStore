@@ -5,21 +5,36 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 import { Field, FormMessage, SelectField, SubmitButton, TextAreaField } from "@/components/forms";
 import { initialFormState } from "@/lib/auth/form-state";
 import { MOBILE_MONEY_OPERATORS } from "@/lib/format";
+import type { OpeningHours, Socials } from "@/lib/shop";
 import { addDepositAccount, saveCategories, saveSettings } from "../actions";
+
+/** Lignes d'horaires : autant que dans saveSettings. */
+const HOURS_ROWS = 4;
+
+const SOCIAL_FIELDS = [
+  { key: "facebook", label: "Page Facebook", placeholder: "https://www.facebook.com/…" },
+  { key: "instagram", label: "Compte Instagram", placeholder: "https://www.instagram.com/…" },
+  { key: "tiktok", label: "Compte TikTok", placeholder: "https://www.tiktok.com/@…" },
+] as const;
 
 export function SettingsForm({
   whatsapp,
   address,
   lockMinutes,
   alertText,
+  hours,
+  socials,
 }: {
   whatsapp: string;
   address: string;
   lockMinutes: number;
   alertText: string;
+  hours: OpeningHours;
+  socials: Socials;
 }) {
   const [state, action] = useActionState(saveSettings, initialFormState);
   const v = state.values;
+  const e = state.fieldErrors ?? {};
   return (
     <form action={action} className="space-y-5" noValidate>
       <FormMessage error={state.error} success={state.success} />
@@ -53,9 +68,54 @@ export function SettingsForm({
         maxLength={200}
         placeholder="Ex. : Cotonou, Fidjrossè, en face de…"
         defaultValue={v?.shop_address ?? address}
-        hint="Affichée pour le retrait en boutique."
+        hint="Affichée sur la page Contact et pour le retrait en boutique."
         error={state.fieldErrors?.shop_address}
       />
+      <fieldset>
+        <legend className="mb-1.5 block text-sm font-bold text-encre">Horaires d&apos;ouverture</legend>
+        <p className="-mt-0.5 mb-2 text-sm text-gris">Page Contact. Une ligne par période ; videz une ligne pour la retirer.</p>
+        <div className="space-y-2">
+          {Array.from({ length: HOURS_ROWS }, (_, i) => (
+            <div key={i}>
+              <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2">
+                <input
+                  name={`hours_days_${i}`}
+                  aria-label={`Jours, ligne ${i + 1}`}
+                  maxLength={30}
+                  placeholder={i === 0 ? "Lun – Sam" : "Jours"}
+                  defaultValue={v?.[`hours_days_${i}`] ?? hours[i]?.days ?? ""}
+                  className={smallInput}
+                />
+                <input
+                  name={`hours_time_${i}`}
+                  aria-label={`Heures, ligne ${i + 1}`}
+                  maxLength={40}
+                  placeholder={i === 0 ? "9h00 – 21h00" : "Heures, ou « fermé »"}
+                  defaultValue={v?.[`hours_time_${i}`] ?? hours[i]?.hours ?? ""}
+                  className={smallInput}
+                />
+              </div>
+              {e[`hours_${i}`] && <p className="mt-1 text-sm font-semibold text-rose-fonce">{e[`hours_${i}`]}</p>}
+            </div>
+          ))}
+        </div>
+      </fieldset>
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
+        {SOCIAL_FIELDS.map((s) => (
+          <Field
+            key={s.key}
+            label={s.label}
+            name={`social_${s.key}`}
+            type="url"
+            inputMode="url"
+            maxLength={200}
+            placeholder={s.placeholder}
+            defaultValue={v?.[`social_${s.key}`] ?? socials[s.key]}
+            error={e[`social_${s.key}`]}
+          />
+        ))}
+      </div>
+      <p className="-mt-3 text-sm text-gris">Pied de page et page Contact. Laissez un lien vide pour masquer ce réseau.</p>
       <TextAreaField
         label="Texte de l'alerte « quelqu'un s'intéresse à votre pièce »"
         name="alert_text"
@@ -81,6 +141,9 @@ export type CategoryRow = {
   /** Articles en ligne dans cette catégorie : tant qu'il y en a, elle reste visible. */
   online: number;
 };
+
+const smallInput =
+  "h-11 w-full rounded-xl border border-ligne bg-white px-3 text-[15px] text-encre outline-none placeholder:text-gris/60 focus:border-ciel focus:ring-4 focus:ring-ciel/20";
 
 const moveButton =
   "grid size-8 place-items-center rounded-lg text-gris ring-1 ring-ligne transition hover:bg-ciel-pale hover:text-ciel-fonce disabled:opacity-30 disabled:hover:bg-transparent";

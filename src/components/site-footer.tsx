@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Phone } from "lucide-react";
 import { StoreWordmark } from "@/components/lapoopyy-wordmark";
-import { SOCIAL_LINKS, SocialButton } from "@/components/social-links";
+import { SocialButton, socialLinks } from "@/components/social-links";
 import { whatsappLink } from "@/lib/format";
 import { getShopInfo } from "@/lib/shop";
 
@@ -48,13 +48,9 @@ export function SiteFooter() {
           <Suspense fallback={<span className="h-10 w-56 lg:ml-auto" aria-hidden />}>
             <WhatsAppLink />
           </Suspense>
-          <ul className="flex items-center gap-2.5 lg:ml-4 xl:ml-6" aria-label="Nos réseaux">
-            {SOCIAL_LINKS.map((s) => (
-              <li key={s.name}>
-                <SocialButton social={s} className="size-10" />
-              </li>
-            ))}
-          </ul>
+          <Suspense fallback={null}>
+            <Socials />
+          </Suspense>
         </div>
       </div>
       <div className="flex h-1.5" aria-hidden>
@@ -65,6 +61,21 @@ export function SiteFooter() {
       </div>
       <p className="bg-white px-4 py-4 text-center text-sm text-marine/80"><Copyright /></p>
     </footer>
+  );
+}
+
+/** Les réseaux de la boutique (paramètres) ; rien si aucun n'est renseigné. */
+async function Socials() {
+  const links = socialLinks((await getShopInfo()).socials);
+  if (links.length === 0) return null;
+  return (
+    <ul className="flex items-center gap-2.5 lg:ml-4 xl:ml-6" aria-label="Nos réseaux">
+      {links.map((s) => (
+        <li key={s.name}>
+          <SocialButton social={s} className="size-10" />
+        </li>
+      ))}
+    </ul>
   );
 }
 
