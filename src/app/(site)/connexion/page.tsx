@@ -30,7 +30,7 @@ async function LoginLoader({ searchParams }: Pick<PageProps<"/connexion">, "sear
 
   const notice =
     params.lien === "invalide"
-      ? "Ce lien a expiré ou a déjà servi. Si vous veniez de créer votre compte, connectez-vous ; sinon, demandez un nouveau lien avec « Mot de passe oublié »."
+      ? "Ce lien a expiré ou a déjà servi. Pour en recevoir un nouveau : « Créer un compte » avec la même adresse email, ou « Mot de passe oublié » si vous avez déjà choisi votre mot de passe."
       : params.google === "annule" || params.google === "erreur"
         ? "La connexion avec Google n'a pas abouti. Réessayez, ou connectez-vous avec votre email."
         : params.compte === "supprime"

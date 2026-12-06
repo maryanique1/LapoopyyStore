@@ -6,7 +6,7 @@ import { authErrorMessage, GENERIC_ERROR } from "@/lib/auth/errors";
 import { rememberAccount } from "@/lib/auth/known-account";
 import type { FormState } from "@/lib/auth/form-state";
 import { safeNext } from "@/lib/auth/redirect";
-import { getCurrentUser, isAdminRole, type Role } from "@/lib/auth/session";
+import { getCurrentUser, isAdminRole, signupNeedsPassword, type Role } from "@/lib/auth/session";
 import { siteUrl } from "@/lib/env";
 import { normalizeWhatsapp } from "@/lib/phone";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -73,40 +73,37 @@ export async function signIn(_prev: FormState, formData: FormData): Promise<Form
   redirect(suite ?? (profile && isAdminRole(profile.role as Role) ? "/admin" : "/compte"));
 }
 
-// --- Inscription -------------------------------------------------------------
+// --- Inscription, en deux étapes ---------------------------------------------
+// 1. Le nom et l'email (ou Google) : le compte est créé, un lien part par email pour confirmer l'adresse.
+// 2. Le lien ouvert, /compte/finir-inscription demande le numéro WhatsApp et le mot de passe
+//    (pas de mot de passe pour un compte Google : Google s'en charge).
 
-export async function signUp(_prev: FormState, formData: FormData): Promise<FormState> {
+export async function startSignup(_prev: FormState, formData: FormData): Promise<FormState> {
   const fullName = text(formData, "full_name").replace(/\s+/g, " ");
-  const whatsappRaw = text(formData, "whatsapp");
   const email = text(formData, "email").toLowerCase();
-  const password = String(formData.get("password") ?? "");
-  const optIn = formData.get("whatsapp_opt_in") === "on";
   const next = safeNext(formData.get("suite")) ?? "/compte";
-  const values = { full_name: fullName, whatsapp: whatsappRaw, email, whatsapp_opt_in: optIn ? "on" : "" };
+  const values = { full_name: fullName, email };
 
   const fieldErrors: FormState["fieldErrors"] = {};
-  const whatsapp = checkIdentity(fullName, whatsappRaw, fieldErrors);
+  if (fullName.length < 2) fieldErrors.full_name = "Indiquez votre nom.";
+  else if (fullName.length > 80) fieldErrors.full_name = "Nom trop long (80 caractères au plus).";
   if (!EMAIL_RE.test(email)) fieldErrors.email = "Adresse email non valide.";
-  if (password.length < PASSWORD_MIN) fieldErrors.password = `Au moins ${PASSWORD_MIN} caractères.`;
   if (Object.keys(fieldErrors).length) return { fieldErrors, values };
 
+  // Adresse déjà inscrite : un lien de connexion part à la place (même réponse : on ne révèle pas qui est inscrit).
   const supabase = await createClient();
-  const { data, error } = await supabase.auth.signUp({
+  const { error } = await supabase.auth.signInWithOtp({
     email,
-    password,
     options: {
+      shouldCreateUser: true,
       emailRedirectTo: confirmUrl(next),
-      data: { full_name: fullName, whatsapp_phone: whatsapp, whatsapp_opt_in: optIn },
+      data: { full_name: fullName, needs_password: true },
     },
   });
   if (error) return { error: authErrorMessage(error), values };
   await rememberAccount();
-
-  // Confirmation d'email désactivée : la session est ouverte tout de suite.
-  if (data.session) redirect(next);
-
   return {
-    success: `Presque fini ! Nous avons envoyé un email à ${email}. Ouvrez le lien qu'il contient pour activer votre compte.`,
+    success: `Votre compte est créé. Nous avons envoyé un lien à ${email} : ouvrez-le pour continuer. Il restera votre numéro WhatsApp et votre mot de passe.`,
     values,
   };
 }
@@ -135,22 +132,31 @@ export async function signInWithGoogle(formData: FormData) {
   redirect(data.url);
 }
 
-/** Après une première connexion avec Google : le numéro WhatsApp (obligatoire) et l'accord pour les alertes. */
+/** Inscription, étape 2 (et première connexion avec Google) : numéro WhatsApp, accord pour les alertes, mot de passe. */
 export async function finishSignup(_prev: FormState, formData: FormData): Promise<FormState> {
   const user = await getCurrentUser();
   if (!user) redirect("/connexion?suite=/compte/finir-inscription");
 
   const fullName = text(formData, "full_name").replace(/\s+/g, " ");
   const whatsappRaw = text(formData, "whatsapp");
+  const password = String(formData.get("password") ?? "");
   const optIn = formData.get("whatsapp_opt_in") === "on";
   const next = safeNext(formData.get("suite")) ?? "/compte";
   const values = { full_name: fullName, whatsapp: whatsappRaw, whatsapp_opt_in: optIn ? "on" : "" };
+  const needsPassword = await signupNeedsPassword();
 
   const fieldErrors: FormState["fieldErrors"] = {};
   const whatsapp = checkIdentity(fullName, whatsappRaw, fieldErrors);
+  if (needsPassword && password.length < PASSWORD_MIN) fieldErrors.password = `Au moins ${PASSWORD_MIN} caractères.`;
   if (Object.keys(fieldErrors).length) return { fieldErrors, values };
 
   const supabase = await createClient();
+  if (needsPassword) {
+    const { error } = await supabase.auth.updateUser({ password, data: { needs_password: false } });
+    if (error) return { error: authErrorMessage(error), values };
+    // La session garde une copie des métadonnées du compte : relue, elle ne redemande plus le mot de passe.
+    await supabase.auth.refreshSession();
+  }
   const { error } = await supabase
     .from("profiles")
     .update({ full_name: fullName, whatsapp_phone: whatsapp, whatsapp_opt_in: optIn })

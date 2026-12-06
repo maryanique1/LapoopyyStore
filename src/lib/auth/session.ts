@@ -64,6 +64,16 @@ export async function hasBlockedSession(): Promise<boolean> {
   return !profile || !profile.is_active;
 }
 
+/**
+ * Vrai pour un compte créé à l'étape 1 de l'inscription (nom et email) qui n'a pas encore choisi son mot de passe.
+ * Lu dans la session (métadonnées du compte), jamais dans un formulaire. Faux pour un compte Google.
+ */
+export async function signupNeedsPassword(): Promise<boolean> {
+  const { data } = await (await createClient()).auth.getClaims();
+  const meta = data?.claims?.user_metadata as Record<string, unknown> | undefined;
+  return meta?.needs_password === true;
+}
+
 export function isAdminRole(role: Role) {
   return role === "admin" || role === "super_admin";
 }

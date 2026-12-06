@@ -5,7 +5,7 @@ import { AuthCard, FormSkeleton } from "@/components/auth-card";
 import { GoogleSignIn } from "@/components/google-sign-in";
 import { isGoogleEnabled } from "@/lib/auth/google";
 import { safeNext } from "@/lib/auth/redirect";
-import { getCurrentUser, hasBlockedSession, homeOf } from "@/lib/auth/session";
+import { getCurrentUser, homeOf } from "@/lib/auth/session";
 import { SignupForm } from "./signup-form";
 
 export const metadata: Metadata = { title: "Créer un compte" };
@@ -14,9 +14,9 @@ export default function SignupPage({ searchParams }: PageProps<"/inscription">) 
   return (
     <AuthCard
       title="Créer un compte"
-      intro="Un compte suffit pour remplir votre panier, commander et suivre vos commandes."
+      intro="Étape 1 sur 2 : votre nom et votre email. Ensuite, votre numéro WhatsApp et votre mot de passe."
     >
-      <Suspense fallback={<FormSkeleton fields={4} />}>
+      <Suspense fallback={<FormSkeleton fields={2} />}>
         <SignupLoader searchParams={searchParams} />
       </Suspense>
     </AuthCard>

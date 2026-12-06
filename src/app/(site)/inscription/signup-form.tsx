@@ -2,25 +2,29 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
-import { Checkbox, Field, FormMessage, PasswordField, SubmitButton } from "@/components/forms";
-import { signUp } from "@/lib/auth/actions";
+import { MailCheck } from "lucide-react";
+import { Field, FormMessage, SubmitButton } from "@/components/forms";
+import { startSignup } from "@/lib/auth/actions";
 import { initialFormState } from "@/lib/auth/form-state";
 
+/** Inscription, étape 1 : le nom et l'email. Le numéro WhatsApp et le mot de passe viennent après le lien reçu par email. */
 export function SignupForm({ suite }: { suite: string }) {
-  const [state, action] = useActionState(signUp, initialFormState);
+  const [state, action] = useActionState(startSignup, initialFormState);
   const withSuite = suite ? `?suite=${encodeURIComponent(suite)}` : "";
 
   if (state.success) {
     return (
       <div className="space-y-4">
-        <FormMessage success={state.success} />
+        <div className="flex gap-3 rounded-2xl bg-vert-pale p-4 text-vert-fonce">
+          <MailCheck className="mt-0.5 size-6 shrink-0" aria-hidden />
+          <p className="font-semibold" role="status">
+            {state.success}
+          </p>
+        </div>
         <p className="text-sm text-gris">
           Rien reçu après quelques minutes ? Regardez dans les courriers indésirables (spam), ou écrivez-nous sur
           WhatsApp.
         </p>
-        <Link href={`/connexion${withSuite}`} className="block text-center font-bold text-ciel-fonce underline-offset-4 hover:underline">
-          Aller à la connexion
-        </Link>
       </div>
     );
   }
@@ -39,42 +43,17 @@ export function SignupForm({ suite }: { suite: string }) {
         error={state.fieldErrors?.full_name}
       />
       <Field
-        label="Numéro WhatsApp"
-        name="whatsapp"
-        type="tel"
-        autoComplete="tel"
-        inputMode="tel"
-        required
-        placeholder="01 97 00 00 00"
-        hint="C'est sur WhatsApp que nous vous contactons pour vos commandes. Hors du Bénin, commencez par l'indicatif (+33…)."
-        defaultValue={state.values?.whatsapp}
-        error={state.fieldErrors?.whatsapp}
-      />
-      <Field
         label="Email"
         name="email"
         type="email"
         autoComplete="email"
         inputMode="email"
         required
-        hint="Pour confirmer votre compte et retrouver votre mot de passe, rien d'autre."
+        hint="Nous y envoyons un lien pour confirmer votre adresse."
         defaultValue={state.values?.email}
         error={state.fieldErrors?.email}
       />
-      <PasswordField
-        label="Mot de passe"
-        name="password"
-        autoComplete="new-password"
-        required
-        minLength={8}
-        hint="Au moins 8 caractères."
-        error={state.fieldErrors?.password}
-      />
-      <Checkbox name="whatsapp_opt_in" defaultChecked={state.values ? state.values.whatsapp_opt_in === "on" : false}>
-        J&apos;accepte de recevoir sur WhatsApp les alertes sur les pièces de mon panier, par exemple quand une autre
-        personne s&apos;y intéresse.
-      </Checkbox>
-      <SubmitButton pendingLabel="Création du compte…">Créer mon compte</SubmitButton>
+      <SubmitButton pendingLabel="Création du compte…">Continuer</SubmitButton>
       <p className="text-center text-sm text-gris">
         Déjà un compte ?{" "}
         <Link href={`/connexion${withSuite}`} className="font-bold text-ciel-fonce underline-offset-4 hover:underline">

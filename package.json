@@ -12,6 +12,7 @@
     "db:migrate": "node scripts/db-migrate.mjs",
     "emails:auth": "node scripts/emails-auth.mjs",
     "email:boutique": "node scripts/email-boutique.mjs",
+    "google:connexion": "node scripts/google-connexion.mjs",
     "admin:super": "node scripts/create-super-admin.mjs"
   },
   "dependencies": {
