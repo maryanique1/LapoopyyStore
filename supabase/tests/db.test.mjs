@@ -545,6 +545,62 @@ await as(ids.admin, async () => {
   check("référence : une référence donnée est gardée", donnee.reference === "LPS-0099", donnee.reference);
 });
 
+// --- Bénéfices : prix d'achat et dépenses, réservés au super admin --------------------------------------
+const gain = await as(ids.admin, async () => {
+  const cat = await one("select id from public.categories where slug = 'filles'");
+  const p = await one("insert into public.products (category_id, name, slug, price, status) values ($1, 'Robe à marge', 'robe-a-marge', 10000, 'publiee') returning id", [cat.id]);
+  const v = await one("insert into public.product_variants (product_id, reference, stock_qty) values ($1, 'LPS-0100', 5) returning id", [p.id]);
+  const q = await one("insert into public.products (category_id, name, slug, price, status) values ($1, 'Jupe sans prix d''achat', 'jupe-sans-cout', 5000, 'publiee') returning id", [cat.id]);
+  const w = await one("insert into public.product_variants (product_id, reference, stock_qty) values ($1, 'LPS-0101', 2) returning id", [q.id]);
+  return { p: p.id, v: v.id, q: q.id, w: w.id };
+});
+const ALL = ["2000-01-01", "2100-01-01"];
+const report = async () => (await one("select public.profit_report($1, $2) r", ALL)).r;
+const r0 = await as(ids.superAdmin, async () => {
+  await db.query("select public.set_product_costs($1)", [JSON.stringify([{ product_id: gain.p, unit_cost: 4000 }])]);
+  return report();
+});
+await as(ids.admin, async () => {
+  await expectError("bénéfices : rapport refusé à un admin", "RESERVE_SUPER_ADMIN", () => db.query("select public.profit_report($1, $2)", ALL));
+  await expectError("bénéfices : prix d'achat refusé à un admin", "RESERVE_SUPER_ADMIN", () =>
+    db.query("select public.set_product_costs($1)", [JSON.stringify([{ product_id: gain.p, unit_cost: 1 }])]),
+  );
+  await expectError("bénéfices : dépense refusée à un admin", "RESERVE_SUPER_ADMIN", () =>
+    db.query("select public.add_expense(current_date, 'autre', 'Essai', 100)"),
+  );
+  check("bénéfices : un admin ne lit pas les prix d'achat", (await one("select count(*)::int n from public.product_costs")).n === 0);
+  await expectError("bénéfices : un admin ne lit pas les coûts des ventes", "permission denied", () => db.query("select * from public.sale_costs"));
+  await db.query("select public.record_shop_sale($1, 2)", [gain.v]); // 2 × 10 000, prix d'achat 4 000
+  await db.query("select public.record_shop_sale($1, 1)", [gain.w]); // 5 000, prix d'achat inconnu
+});
+const r1 = await as(ids.superAdmin, async () => {
+  await db.query("select public.set_product_costs($1)", [JSON.stringify([{ product_id: gain.p, unit_cost: 6000 }])]); // nouvel arrivage plus cher
+  return report();
+});
+check("bénéfices : ventes comptées", r1.revenue - r0.revenue === 25000, `${r0.revenue} → ${r1.revenue}`);
+check("bénéfices : prix d'achat gardé au moment de la vente", r1.cost - r0.cost === 8000, `${r0.cost} → ${r1.cost}`);
+check("bénéfices : vente sans prix d'achat signalée", r1.units_without_cost - r0.units_without_cost === 1 && r1.revenue_without_cost - r0.revenue_without_cost === 5000);
+check("bénéfices : stock au prix d'achat actuel", r1.stock_cost - r0.stock_cost === 3 * 6000 - 5 * 4000, `${r0.stock_cost} → ${r1.stock_cost}`);
+check("bénéfices : l'article le plus rentable", r1.top.some((t) => t.product_id === gain.p && t.cost === 8000 && t.profit === 12000), JSON.stringify(r1.top));
+await as(ids.superAdmin, async () => {
+  await db.query("select public.set_product_costs($1)", [JSON.stringify([{ product_id: gain.q, unit_cost: 2000 }])]);
+  const r2 = await report();
+  check("bénéfices : un prix d'achat ajouté après la vente compte", r2.cost - r1.cost === 2000 && r2.units_without_cost === r0.units_without_cost, `${r1.cost} → ${r2.cost}`);
+  const expense = (await one("select public.add_expense(current_date, 'transport', 'Livraison de l''arrivage', 15000) id")).id;
+  const r3 = await report();
+  check("bénéfices : dépense comptée", r3.expenses - r2.expenses === 15000 && r3.expenses_by_category.transport >= 15000);
+  await db.query("select public.set_expense_deleted($1, true)", [expense]);
+  check("bénéfices : dépense supprimée retirée du calcul", (await report()).expenses === r2.expenses);
+  check("bénéfices : dépense supprimée gardée en base", (await one("select deleted_at from public.expenses where id = $1", [expense])).deleted_at !== null);
+  await db.query("select public.set_expense_deleted($1, false)", [expense]);
+  check("bénéfices : dépense restaurée", (await report()).expenses === r3.expenses);
+  await db.query("select public.set_product_costs($1)", [JSON.stringify([{ product_id: gain.q, unit_cost: null }])]);
+  check("bénéfices : prix d'achat effacé", (await one("select count(*)::int n from public.product_costs where product_id = $1", [gain.q])).n === 0);
+  check("bénéfices : 12 mois", (await report()).months.length === 12);
+  await expectError("bénéfices : période à l'envers refusée", "PERIODE_INVALIDE", () => db.query("select public.profit_report('2026-02-01', '2026-01-01')"));
+});
+await as(ids.admin, async () => check("bénéfices : un admin ne lit pas les dépenses", (await one("select count(*)::int n from public.expenses")).n === 0));
+
 // --- Bilan ---------------------------------------------------------------------------
 console.log(`\n${passed} vérifications réussies, ${failures.length} échec(s).`);
 for (const f of failures) console.log("  ÉCHEC :", f);

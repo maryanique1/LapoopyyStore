@@ -12,6 +12,7 @@ import { siteUrl } from "@/lib/env";
 import { formatDateTime, formatFcfa } from "@/lib/format";
 import { labelPath } from "@/lib/references";
 import { createClient } from "@/lib/supabase/server";
+import { ProductCostForm } from "../../benefices/forms";
 import { restoreProduct } from "../actions";
 import { DeleteProductButton } from "../_components/delete-products";
 import { PhotoManager } from "../_components/photo-manager";
@@ -67,6 +68,10 @@ async function ArticleView({ params, searchParams }: Pick<PageProps<"/admin/piec
     .maybeSingle();
   const p = data as unknown as Product | null;
   if (!p) notFound();
+  // Prix d'achat : le super admin seul le voit (la base ne le donne qu'à lui).
+  const cost = isSuper
+    ? (((await supabase.from("product_costs").select("unit_cost").eq("product_id", id).maybeSingle()).data?.unit_cost as number | undefined) ?? null)
+    : null;
 
   const sorted = [...p.product_variants].sort((a, b) => a.position - b.position);
   const variants = sorted.filter((v) => !v.deleted_at);
@@ -184,6 +189,11 @@ async function ArticleView({ params, searchParams }: Pick<PageProps<"/admin/piec
               </div>
             )}
           </Card>
+          {isSuper && (
+            <Card title="Prix d'achat" subtitle="Visible par vous seul : sert au calcul des bénéfices">
+              <ProductCostForm key={p.id} productId={p.id} price={p.price} onRequest={p.price_on_request} cost={cost} />
+            </Card>
+          )}
           <Card title="Exemplaires" subtitle="Une carte par taille ; le stock baisse tout seul à chaque vente">
             <VariantsManager productId={p.id} variants={variants} canDelete={isSuper} deleted={deletedVariants} />
           </Card>

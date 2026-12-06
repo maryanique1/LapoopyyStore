@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import {
   Boxes,
   LayoutDashboard,
+  PiggyBank,
   QrCode,
   Receipt,
   ScrollText,
@@ -21,7 +22,7 @@ import { UserChip, UserChipSkeleton } from "@/components/dashboard/user-chip";
 import { getCurrentUser, isAdminRole } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 
-/** Menu du back-office ; la partie « Paramètres » n'apparaît que pour le super admin. */
+/** Menu du back-office ; la partie « Super admin » (bénéfices, équipe, journal, paramètres) n'apparaît que pour lui. */
 export function AdminNav() {
   return (
     <>
@@ -74,7 +75,10 @@ async function SuperAdminNav() {
   const user = await getCurrentUser();
   if (user?.role !== "super_admin") return null;
   return (
-    <NavSection label="Paramètres">
+    <NavSection label="Super admin">
+      <NavLink href="/admin/benefices" icon={<PiggyBank />}>
+        Bénéfices
+      </NavLink>
       <NavLink href="/admin/equipe" icon={<UserCog />}>
         Administrateurs
       </NavLink>
