@@ -10,7 +10,7 @@ import { SizeGuide } from "@/components/catalogue/size-guide";
 import { getCurrentUser, isAdminRole } from "@/lib/auth/session";
 import { AUDIENCE_LABEL, findCategory, photoMiniUrl, photoUrl, pieceMessage, priceRequestMessage, priceText } from "@/lib/catalogue";
 import { sizeHint } from "@/lib/size-guide";
-import { coverPath, getAvailability, getPiece, getRelated, type CatalogueProduct } from "@/lib/catalogue-data";
+import { getAvailability, getPiece, getRelated, type CatalogueProduct } from "@/lib/catalogue-data";
 import { formatFcfa, whatsappLink } from "@/lib/format";
 import { getShopInfo } from "@/lib/shop";
 
@@ -18,12 +18,10 @@ export async function generateMetadata({ params }: PageProps<"/catalogue/[slug]"
   const { slug } = await params;
   const p = await getPiece(slug);
   if (!p) return { title: "Article introuvable" };
-  const cover = coverPath(p);
   const summary = p.description ? `${p.description.slice(0, 140)}${p.description.length > 140 ? "…" : ""} ` : "";
   return {
     title: p.name,
     description: `${p.name}, ${p.price_on_request ? "prix sur demande" : formatFcfa(p.price)}. ${summary}Lapoopyy Store, vêtements enfants à Cotonou.`,
-    openGraph: cover ? { images: [{ url: photoUrl(cover) }] } : undefined,
   };
 }
 

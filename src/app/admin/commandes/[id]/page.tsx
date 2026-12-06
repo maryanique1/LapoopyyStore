@@ -8,7 +8,7 @@ import { Avatar, ButtonLink, Card, PageHeader, StatusBadge } from "@/components/
 import { requireAdmin } from "@/lib/auth/session";
 import { DELIVERY_LABEL, formatDateTime, formatFcfa, PAYMENT_LABEL, whatsappLink, type OrderStatus } from "@/lib/format";
 import { UUID_RE } from "@/lib/order-errors";
-import { orderWhatsappText } from "@/lib/orders/whatsapp-text";
+import { orderWhatsappText, type MessageItem } from "@/lib/orders/whatsapp-text";
 import { formatPhone } from "@/lib/phone";
 import { createClient } from "@/lib/supabase/server";
 import { AttachProof, CourierForm, NotesForm, RejectPayment, StatusActions, ValidatePayment, type StatusChoice } from "./order-actions";
@@ -36,7 +36,7 @@ type Order = {
   rejection_note: string | null;
   admin_notes: string | null;
   created_at: string;
-  order_items: { id: string; product_id: string | null; product_name: string; reference: string; size: string | null; unit_price: number; quantity: number }[];
+  order_items: (MessageItem & { id: string; product_id: string | null; reference: string; unit_price: number })[];
 };
 
 /** Durée de validité du lien vers la capture (les captures sont privées). */
@@ -59,7 +59,7 @@ async function OrderView({ params }: Pick<PageProps<"/admin/commandes/[id]">, "p
   const { data, error } = await supabase
     .from("orders")
     .select(
-      "id, number, user_id, status, payment_choice, total, delivery_mode, delivery_area, contact_name, contact_phone, courier_name, courier_phone, payment_proof_path, proof_uploaded_at, proof_uploaded_by, verified_by, verified_at, rejection_note, admin_notes, created_at, order_items(id, product_id, product_name, reference, size, unit_price, quantity)",
+      "id, number, user_id, status, payment_choice, total, delivery_mode, delivery_area, contact_name, contact_phone, courier_name, courier_phone, payment_proof_path, proof_uploaded_at, proof_uploaded_by, verified_by, verified_at, rejection_note, admin_notes, created_at, order_items(id, product_id, product_name, reference, size, unit_price, quantity, products(slug, status))",
     )
     .eq("id", id)
     .maybeSingle();

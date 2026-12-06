@@ -17,7 +17,7 @@ import {
   whatsappLink,
   type OrderStatus,
 } from "@/lib/format";
-import { orderWhatsappText } from "@/lib/orders/whatsapp-text";
+import { orderWhatsappText, type MessageItem } from "@/lib/orders/whatsapp-text";
 import { formatPhone } from "@/lib/phone";
 import { createClient } from "@/lib/supabase/server";
 
@@ -37,7 +37,7 @@ type OrderRow = {
   courier_phone: string | null;
   rejection_note: string | null;
   created_at: string;
-  order_items: { quantity: number; product_name: string; size: string | null }[];
+  order_items: MessageItem[];
 };
 
 export default function OrdersPage({ searchParams }: PageProps<"/admin/commandes">) {
@@ -65,7 +65,7 @@ async function OrdersView({ searchParams }: Pick<PageProps<"/admin/commandes">, 
   let query = supabase
     .from("orders")
     .select(
-      "id, number, contact_name, contact_phone, total, status, payment_choice, delivery_mode, delivery_area, courier_name, courier_phone, rejection_note, created_at, order_items(quantity, product_name, size)",
+      "id, number, contact_name, contact_phone, total, status, payment_choice, delivery_mode, delivery_area, courier_name, courier_phone, rejection_note, created_at, order_items(quantity, product_name, size, products(slug, status))",
     )
     .order("created_at", { ascending: false })
     .limit(200);

@@ -28,7 +28,7 @@ import {
   td,
 } from "@/components/dashboard/ui";
 import { requireAdmin } from "@/lib/auth/session";
-import { orderWhatsappText } from "@/lib/orders/whatsapp-text";
+import { orderWhatsappText, type MessageItem } from "@/lib/orders/whatsapp-text";
 import {
   DELIVERY_LABEL,
   formatDateTime,
@@ -79,7 +79,7 @@ type OrderRow = {
   proof_uploaded_at: string | null;
   delivery_mode: string;
   rejection_note: string | null;
-  order_items: { quantity: number }[];
+  order_items: MessageItem[];
 };
 
 type LockRow = {
@@ -98,7 +98,7 @@ export default function AdminHomePage({ searchParams }: PageProps<"/admin">) {
   );
 }
 
-const ORDER_FIELDS = "id, number, contact_name, contact_phone, total, status, created_at, proof_uploaded_at, delivery_mode, rejection_note, order_items(quantity)";
+const ORDER_FIELDS = "id, number, contact_name, contact_phone, total, status, created_at, proof_uploaded_at, delivery_mode, rejection_note, order_items(product_name, size, quantity, products(slug, status))";
 
 async function AdminDashboard({ searchParams }: Pick<PageProps<"/admin">, "searchParams">) {
   const user = await requireAdmin();
