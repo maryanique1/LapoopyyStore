@@ -24,6 +24,18 @@ function confirmUrl(next: string) {
   return `${siteUrl}/auth/confirm?suite=${encodeURIComponent(next)}`;
 }
 
+/**
+ * Nom et numéro WhatsApp (inscription, fin d'inscription, profil) : mêmes règles partout.
+ * Inscrit les erreurs dans `fieldErrors` et renvoie le numéro au format international (null s'il est faux).
+ */
+function checkIdentity(fullName: string, whatsappRaw: string, fieldErrors: NonNullable<FormState["fieldErrors"]>) {
+  if (fullName.length < 2) fieldErrors.full_name = "Indiquez votre nom.";
+  else if (fullName.length > 80) fieldErrors.full_name = "Nom trop long (80 caractères au plus).";
+  const whatsapp = normalizeWhatsapp(whatsappRaw);
+  if (!whatsapp) fieldErrors.whatsapp = "Numéro WhatsApp non valide. Exemple : 01 97 00 00 00, ou +33 6 12 34 56 78.";
+  return whatsapp;
+}
+
 // --- Connexion ---------------------------------------------------------------
 
 export async function signIn(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -72,11 +84,8 @@ export async function signUp(_prev: FormState, formData: FormData): Promise<Form
   const next = safeNext(formData.get("suite")) ?? "/compte";
   const values = { full_name: fullName, whatsapp: whatsappRaw, email, whatsapp_opt_in: optIn ? "on" : "" };
 
-  const whatsapp = normalizeWhatsapp(whatsappRaw);
   const fieldErrors: FormState["fieldErrors"] = {};
-  if (fullName.length < 2) fieldErrors.full_name = "Indiquez votre nom.";
-  else if (fullName.length > 80) fieldErrors.full_name = "Nom trop long (80 caractères au plus).";
-  if (!whatsapp) fieldErrors.whatsapp = "Numéro WhatsApp non valide. Exemple : 01 97 00 00 00, ou +33 6 12 34 56 78.";
+  const whatsapp = checkIdentity(fullName, whatsappRaw, fieldErrors);
   if (!EMAIL_RE.test(email)) fieldErrors.email = "Adresse email non valide.";
   if (password.length < PASSWORD_MIN) fieldErrors.password = `Au moins ${PASSWORD_MIN} caractères.`;
   if (Object.keys(fieldErrors).length) return { fieldErrors, values };
@@ -137,11 +146,8 @@ export async function finishSignup(_prev: FormState, formData: FormData): Promis
   const next = safeNext(formData.get("suite")) ?? "/compte";
   const values = { full_name: fullName, whatsapp: whatsappRaw, whatsapp_opt_in: optIn ? "on" : "" };
 
-  const whatsapp = normalizeWhatsapp(whatsappRaw);
   const fieldErrors: FormState["fieldErrors"] = {};
-  if (fullName.length < 2) fieldErrors.full_name = "Indiquez votre nom.";
-  else if (fullName.length > 80) fieldErrors.full_name = "Nom trop long (80 caractères au plus).";
-  if (!whatsapp) fieldErrors.whatsapp = "Numéro WhatsApp non valide. Exemple : 01 97 00 00 00, ou +33 6 12 34 56 78.";
+  const whatsapp = checkIdentity(fullName, whatsappRaw, fieldErrors);
   if (Object.keys(fieldErrors).length) return { fieldErrors, values };
 
   const supabase = await createClient();
@@ -217,11 +223,8 @@ export async function updateProfile(_prev: FormState, formData: FormData): Promi
   const optIn = formData.get("whatsapp_opt_in") === "on";
   const values = { full_name: fullName, whatsapp: whatsappRaw, delivery_area: deliveryArea, whatsapp_opt_in: optIn ? "on" : "" };
 
-  const whatsapp = normalizeWhatsapp(whatsappRaw);
   const fieldErrors: FormState["fieldErrors"] = {};
-  if (fullName.length < 2) fieldErrors.full_name = "Indiquez votre nom.";
-  else if (fullName.length > 80) fieldErrors.full_name = "Nom trop long (80 caractères au plus).";
-  if (!whatsapp) fieldErrors.whatsapp = "Numéro WhatsApp non valide. Exemple : 01 97 00 00 00.";
+  const whatsapp = checkIdentity(fullName, whatsappRaw, fieldErrors);
   if (deliveryArea.length > 200) fieldErrors.delivery_area = "Adresse trop longue (200 caractères au plus).";
   if (Object.keys(fieldErrors).length) return { fieldErrors, values };
 

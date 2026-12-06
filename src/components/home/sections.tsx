@@ -17,6 +17,7 @@ import { getCatalogue, stockOf } from "@/lib/catalogue-data";
 import telephone from "../../../public/accueil/cta-telephone.webp";
 import { HowToOrderFilm } from "./how-to-order-film";
 import { BodyOnHanger, DressOnHanger, Shoes, TeeOnHanger } from "./illustrations";
+import { getPaymentOperators, operatorsText } from "@/lib/payment-operators";
 
 export function Eyebrow({ children, tone = "text-rose-fonce" }: { children: ReactNode; tone?: string }) {
   return <p className={`font-titre text-sm font-semibold uppercase tracking-[0.22em] ${tone}`}>{children}</p>;
@@ -75,7 +76,7 @@ export function CategoryTile({ category: { slug, label, ages, image, pill, icon:
 
 /** Les quatre derniers articles disponibles. À placer sous <Suspense>. */
 export async function NewArrivals() {
-  const products = (await getCatalogue({ limit: 24 })).filter((p) => p.demo || stockOf(p) > 0).slice(0, 4);
+  const products = (await getCatalogue({ limit: 24, ordre: "recent" })).filter((p) => p.demo || stockOf(p) > 0).slice(0, 4);
   return (
     <section id="nouveautes" aria-labelledby="titre-nouveautes" className="scroll-mt-20 bg-white px-4 pb-12 sm:px-8 sm:pb-14">
       <div className="mx-auto max-w-6xl">
@@ -139,7 +140,7 @@ const STEPS = [
   {
     icon: Wallet,
     title: "Effectuez le paiement",
-    text: "Payez en toute sécurité via Mobile Money (MTN MoMo).",
+    text: "Payez en toute sécurité via Mobile Money ({operateurs}).",
     tile: "bg-[#e3f8e0] text-[#3f9f12]",
     badge: "bg-[#2b8219] text-white",
   },
@@ -157,16 +158,19 @@ const STEPS = [
  * écran), en bandeau pleine largeur. Le parcours en quatre étapes reste dans la page en texte : lu par les
  * lecteurs d'écran (le film leur est masqué) et affiché à la place du film si l'appareil demande moins d'animations.
  */
-export function HowToOrder() {
+export async function HowToOrder() {
+  // Les opérateurs des numéros de dépôt actifs (mis en cache) : le texte suit les « Paramètres boutique ».
+  const operators = await getPaymentOperators();
+  const steps = STEPS.map((st) => ({ ...st, text: st.text.replace("{operateurs}", operatorsText(operators)) }));
   return (
     <section id="commander" aria-labelledby="titre-commander" className="relative z-10 scroll-mt-20 bg-white">
-      <HowToOrderFilm steps={STEPS.map(({ title, text }) => ({ title, text }))}>
+      <HowToOrderFilm steps={steps.map(({ title, text }) => ({ title, text }))} operators={operators}>
         <SectionTitle id="titre-commander">Comment commander ?</SectionTitle>
       </HowToOrderFilm>
       <div className="sr-only motion-reduce:not-sr-only">
         <div className="mx-auto max-w-6xl px-4 pb-12 sm:px-8 sm:pb-14">
           <ol className="mx-auto grid max-w-xl grid-cols-1 gap-8 lg:max-w-none lg:grid-cols-4 lg:gap-6">
-            {STEPS.map(({ icon: Icon, title, text, tile, badge }, i) => (
+            {steps.map(({ icon: Icon, title, text, tile, badge }, i) => (
               <li key={title} className="relative flex items-start gap-5 lg:flex-col lg:items-center lg:text-center">
                 {i < STEPS.length - 1 && (
                   <span

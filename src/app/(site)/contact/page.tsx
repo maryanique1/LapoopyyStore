@@ -7,7 +7,8 @@ import { ContactForm } from "@/components/contact/contact-form";
 import { LapoopyyWordmark, StoreWordmark } from "@/components/lapoopyy-wordmark";
 import { ScreenHero } from "@/components/screen-hero";
 import { SOCIAL_LINKS, SocialButton, WhatsAppIcon } from "@/components/social-links";
-import { MOBILE_MONEY_OPERATORS, whatsappLink } from "@/lib/format";
+import { whatsappLink } from "@/lib/format";
+import { getPaymentOperators, operatorsText } from "@/lib/payment-operators";
 import { getShopInfo } from "@/lib/shop";
 import hero from "../../../../public/accueil/hero-a-propos.webp";
 
@@ -134,7 +135,7 @@ async function ContactBlock() {
           En boutique, ou par un coursier partenaire, payé à la réception
         </Detail>
         <Detail icon={<Wallet />} tone="bg-[linear-gradient(135deg,#ffbe3b_0%,#f08a00_100%)]" title="Paiement">
-          Mobile Money : {MOBILE_MONEY_OPERATORS.join(", ")}
+          Mobile Money : {operatorsText(await getPaymentOperators())}
         </Detail>
       </dl>
 

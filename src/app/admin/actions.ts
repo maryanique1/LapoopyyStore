@@ -1,6 +1,6 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refresh, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { logAdmin } from "@/lib/admin-log";
 import { GENERIC_ERROR } from "@/lib/auth/errors";
@@ -8,6 +8,7 @@ import type { FormState } from "@/lib/auth/form-state";
 import { getCurrentUser, type CurrentUser } from "@/lib/auth/session";
 import { MOBILE_MONEY_OPERATORS } from "@/lib/format";
 import { UUID_RE } from "@/lib/order-errors";
+import { OPERATORS_TAG } from "@/lib/payment-operators";
 import { normalizeWhatsapp } from "@/lib/phone";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -136,6 +137,7 @@ export async function addDepositAccount(_prev: FormState, formData: FormData): P
     return { error: GENERIC_ERROR, values };
   }
   await logAdmin(actor, "numero_depot_ajoute", "deposit_account", data.id, { operator, number });
+  updateTag(OPERATORS_TAG);
   refresh();
   return { success: "Numéro ajouté." };
 }
@@ -155,6 +157,7 @@ export async function setDepositAccountActive(formData: FormData) {
     back(page, true);
   }
   await logAdmin(actor, active ? "numero_depot_active" : "numero_depot_desactive", "deposit_account", id);
+  updateTag(OPERATORS_TAG);
   back(page);
 }
 
@@ -171,5 +174,6 @@ export async function deleteDepositAccount(formData: FormData) {
     back(page, true);
   }
   await logAdmin(actor, "numero_depot_supprime", "deposit_account", id, data);
+  updateTag(OPERATORS_TAG);
   back(page);
 }

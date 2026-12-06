@@ -70,7 +70,9 @@ function searchFields(p: CatalogueProduct, category: string | null | undefined) 
  * Articles en ligne, filtrés par catégorie (son adresse : « filles »…) et recherche.
  * La recherche se fait ici, mot à mot (voir catalogue-search) : le catalogue d'une boutique tient en une lecture.
  */
-export async function getCatalogue(filters: { categorie?: CategorySlug | null; q?: string; limit?: number } = {}) {
+export async function getCatalogue(
+  filters: { categorie?: CategorySlug | null; q?: string; limit?: number; /** « recent » : sans mise en avant (Nouveautés). */ ordre?: "recent" } = {},
+) {
   if (process.env.NODE_ENV === "development" && !isSupabaseConfigured) return getDemoProducts(filters);
   const supabase = await createClient();
   let query = supabase
@@ -79,9 +81,9 @@ export async function getCatalogue(filters: { categorie?: CategorySlug | null; q
     .eq("status", "publiee");
   if (filters.categorie) query = query.eq("categories.slug", filters.categorie);
   const terms = searchTerms(filters.q ?? "");
-  // Les articles mis en avant d'abord, puis les plus récents.
+  // Les articles mis en avant d'abord, puis les plus récents (« Nouveautés » : les plus récents seulement).
+  if (filters.ordre !== "recent") query = query.order("featured", { ascending: false });
   const { data, error } = await query
-    .order("featured", { ascending: false })
     .order("created_at", { ascending: false })
     .limit(terms.length ? 1000 : (filters.limit ?? 600));
   if (!data?.length && process.env.NODE_ENV === "development") {

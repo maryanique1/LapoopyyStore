@@ -5,7 +5,8 @@ import { AlertTriangle, Lock, Minus, Plus, ShoppingBag, Shirt, Smartphone, Trash
 import { requireClient } from "@/lib/auth/session";
 import { photoMiniUrl, PRICE_ON_REQUEST } from "@/lib/catalogue";
 import { getCovers } from "@/lib/catalogue-data";
-import { formatFcfa, MOBILE_MONEY_OPERATORS } from "@/lib/format";
+import { formatFcfa } from "@/lib/format";
+import { getPaymentOperators, operatorsText } from "@/lib/payment-operators";
 import { dismissCartAlerts, updateCartLine } from "@/lib/orders/actions";
 import { createClient } from "@/lib/supabase/server";
 
@@ -161,7 +162,7 @@ async function Cart({ searchParams }: Pick<PageProps<"/panier">, "searchParams">
           <ul className="mt-5 space-y-2 text-sm text-gris">
             <li className="flex gap-2">
               <Smartphone className="mt-0.5 size-4 shrink-0 text-ciel-fonce" aria-hidden />
-              Paiement par mobile money ({MOBILE_MONEY_OPERATORS.join(", ")})
+              Paiement par mobile money ({operatorsText(await getPaymentOperators())})
             </li>
             <li className="flex gap-2">
               <Truck className="mt-0.5 size-4 shrink-0 text-ciel-fonce" aria-hidden />

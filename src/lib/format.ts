@@ -116,7 +116,8 @@ export const DELIVERY_LABEL: Record<string, string> = { retrait: "Retrait en bou
 export const PAYMENT_LABEL: Record<string, string> = { maintenant: "Paie en ligne", etre_contacte: "À contacter" };
 
 /** Opérateurs mobile money acceptés par la boutique (numéros de dépôt, textes du site) : MTN MoMo seulement. */
-export const MOBILE_MONEY_OPERATORS = ["MTN MoMo"] as const;
+/** Opérateurs proposés pour un numéro de dépôt (« Paramètres boutique »). Le site affiche ceux des numéros actifs. */
+export const MOBILE_MONEY_OPERATORS = ["MTN MoMo", "Moov Money", "Celtiis Cash"] as const;
 
 /** Lien WhatsApp : +22901… → https://wa.me/22901… */
 export function whatsappLink(e164: string, text?: string) {

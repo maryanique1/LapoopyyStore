@@ -1,12 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { createContext, use, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Check, House, Motorbike, Package, Pause, Play, Pointer, ShoppingCart, Store, User } from "lucide-react";
 import { StoreWordmark } from "@/components/lapoopyy-wordmark";
 import { BodyOnHanger, DressOnHanger, TeeOnHanger } from "./illustrations";
 import f from "./how-to-order-film.module.css";
 
 export type FilmStep = { title: string; text: string };
+
+/** Opérateurs Mobile Money montrés dans la scène du paiement (ceux des numéros de dépôt actifs). */
+const OperatorsContext = createContext<string[]>([]);
 
 /** Durée d'une scène, en secondes (le cycle complet, 5 × 4 s, est réglé dans le CSS : --T). */
 const SCENE_S = 4;
@@ -33,7 +36,7 @@ const OUTRO = { title: "À vous de jouer !", text: "Vêtements, chaussures et ac
  * Masqué si l'appareil demande moins d'animations : la section affiche alors les étapes en texte (voir sections.tsx).
  * `children` : le titre de la section, posé au-dessus du film.
  */
-export function HowToOrderFilm({ steps, children }: { steps: FilmStep[]; children: ReactNode }) {
+export function HowToOrderFilm({ steps, operators, children }: { steps: FilmStep[]; operators: string[]; children: ReactNode }) {
   const root = useRef<HTMLDivElement>(null);
   const [inView, setInView] = useState(true);
   const [run, setRun] = useState(0);
@@ -61,69 +64,88 @@ export function HowToOrderFilm({ steps, children }: { steps: FilmStep[]; childre
   ];
 
   return (
-    <div ref={root} data-paused={inView && !stopped ? undefined : ""} className={`${f.film} relative overflow-hidden px-4 pb-10 pt-12 sm:px-8 sm:pb-12 sm:pt-14`}>
-      <div key={`fonds-${run}`} aria-hidden className="absolute inset-0 motion-reduce:hidden">
-        {TONES.map((t, i) => (
-          <div key={i} className={`${f.a} ${f.bg} absolute inset-0 ${t.bg}`} style={scene(i)}>
-            <span className={`${f.a} ${f.drift} absolute -left-16 -top-16 size-32 rounded-full sm:-left-20 sm:-top-20 sm:size-72 ${t.a}`} />
-            <span
-              className={`${f.a} ${f.drift} absolute -bottom-12 -right-12 size-24 rounded-full sm:-bottom-24 sm:-right-20 sm:size-64 ${t.b}`}
-              style={at(0.4)}
-            />
-          </div>
-        ))}
-      </div>
-
-      <div className="relative">{children}</div>
-
-      <div key={run} aria-hidden className="relative motion-reduce:hidden">
-        <div className={`${f.stage} mt-4 sm:mt-6`}>
-          {captions.map((c, i) => (
-            <div key={i} className={`${f.a} ${f.scene}`} style={scene(i)}>
-              <div className={f.caption}>
-                {c.chip && (
-                  <p className={`${f.a} ${f.rise} ${f.chip} inline-flex items-center gap-[0.5em] rounded-full bg-white px-[0.9em] py-[0.35em] font-extrabold text-marine shadow-sm`}>
-                    <span className={`size-[0.65em] rounded-full ${TONES[i].dot}`} />
-                    {c.chip}
-                  </p>
-                )}
-                <p className={`${f.a} ${f.rise} ${f.title} mt-[0.35em] font-titre font-bold leading-[1.05] text-marine`} style={at(0.15)}>
-                  {c.title}
-                </p>
-                <p className={`${f.a} ${f.rise} ${f.text} mt-[0.6em] font-semibold leading-snug text-encre/75`} style={at(0.3)}>
-                  {c.text}
-                </p>
-              </div>
-              <div className={f.art}>{ART[i]}</div>
+    <OperatorsContext value={operators}>
+      <div ref={root} data-paused={inView && !stopped ? undefined : ""} className={`${f.film} relative overflow-hidden px-4 pb-10 pt-12 sm:px-8 sm:pb-12 sm:pt-14`}>
+        <div key={`fonds-${run}`} aria-hidden className="absolute inset-0 motion-reduce:hidden">
+          {TONES.map((t, i) => (
+            <div key={i} className={`${f.a} ${f.bg} absolute inset-0 ${t.bg}`} style={scene(i)}>
+              <span className={`${f.a} ${f.drift} absolute -left-16 -top-16 size-32 rounded-full sm:-left-20 sm:-top-20 sm:size-72 ${t.a}`} />
+              <span
+                className={`${f.a} ${f.drift} absolute -bottom-12 -right-12 size-24 rounded-full sm:-bottom-24 sm:-right-20 sm:size-64 ${t.b}`}
+                style={at(0.4)}
+              />
             </div>
           ))}
         </div>
 
-        <div className="mx-auto mt-5 flex w-full max-w-xs gap-1.5 sm:mt-6 md:max-w-md">
-          {captions.map((_, i) => (
-            <span key={i} className="h-1.5 flex-1 overflow-hidden rounded-full bg-marine/10">
-              <span className={`${f.a} ${f.seg} ${f[`seg${i}`]} block h-full rounded-full bg-marine`} />
-            </span>
-          ))}
-        </div>
-      </div>
+        <div className="relative">{children}</div>
 
-      <button
-        type="button"
-        onClick={() => setStopped((v) => !v)}
-        aria-pressed={stopped}
-        className="absolute bottom-3 right-3 grid size-10 place-items-center rounded-full bg-white/90 text-marine shadow-sm ring-1 ring-ligne transition hover:bg-white motion-reduce:hidden sm:bottom-4 sm:right-6"
-      >
-        {stopped ? <Play className="size-4" aria-hidden /> : <Pause className="size-4" aria-hidden />}
-        <span className="sr-only">{stopped ? "Relancer l'animation" : "Mettre l'animation en pause"}</span>
-      </button>
-    </div>
+        <div key={run} aria-hidden className="relative motion-reduce:hidden">
+          <div className={`${f.stage} mt-4 sm:mt-6`}>
+            {captions.map((c, i) => (
+              <div key={i} className={`${f.a} ${f.scene}`} style={scene(i)}>
+                <div className={f.caption}>
+                  {c.chip && (
+                    <p className={`${f.a} ${f.rise} ${f.chip} inline-flex items-center gap-[0.5em] rounded-full bg-white px-[0.9em] py-[0.35em] font-extrabold text-marine shadow-sm`}>
+                      <span className={`size-[0.65em] rounded-full ${TONES[i].dot}`} />
+                      {c.chip}
+                    </p>
+                  )}
+                  <p className={`${f.a} ${f.rise} ${f.title} mt-[0.35em] font-titre font-bold leading-[1.05] text-marine`} style={at(0.15)}>
+                    {c.title}
+                  </p>
+                  <p className={`${f.a} ${f.rise} ${f.text} mt-[0.6em] font-semibold leading-snug text-encre/75`} style={at(0.3)}>
+                    {c.text}
+                  </p>
+                </div>
+                <div className={f.art}>{ART[i]}</div>
+              </div>
+            ))}
+          </div>
+
+          <div className="mx-auto mt-5 flex w-full max-w-xs gap-1.5 sm:mt-6 md:max-w-md">
+            {captions.map((_, i) => (
+              <span key={i} className="h-1.5 flex-1 overflow-hidden rounded-full bg-marine/10">
+                <span className={`${f.a} ${f.seg} ${f[`seg${i}`]} block h-full rounded-full bg-marine`} />
+              </span>
+            ))}
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setStopped((v) => !v)}
+          aria-pressed={stopped}
+          className="absolute bottom-3 right-3 grid size-10 place-items-center rounded-full bg-white/90 text-marine shadow-sm ring-1 ring-ligne transition hover:bg-white motion-reduce:hidden sm:bottom-4 sm:right-6"
+        >
+          {stopped ? <Play className="size-4" aria-hidden /> : <Pause className="size-4" aria-hidden />}
+          <span className="sr-only">{stopped ? "Relancer l'animation" : "Mettre l'animation en pause"}</span>
+        </button>
+      </div>
+    </OperatorsContext>
   );
 }
 
 // --- Les dessins des scènes (positions en % du carré de dessin, tailles de texte en cqw de ce carré) -----------
 
 /** Le doigt qui touche l'écran ; le bout de l'index est à 33 % / 8 % de l'icône. */
+/** Les opérateurs proposés à l'écran du paiement ; le premier se fait choisir. Trois au plus, pour la place. */
+function OperatorChips() {
+  const operators = use(OperatorsContext);
+  return (
+    <>
+      {(operators.length ? operators : ["Mobile Money"]).slice(0, 3).map((op, k) => (
+        <span
+          key={op}
+          className={`${k === 0 ? `${f.a} ${f.select}` : ""} flex-1 truncate rounded-full border-2 border-ligne bg-white px-[0.8cqw] py-[1.1cqw] text-center text-[2.9cqw] font-extrabold text-marine`}
+        >
+          {op}
+        </span>
+      ))}
+    </>
+  );
+}
+
 function Tap({ className, delay = 0 }: { className: string; delay?: number }) {
   return (
     <span className={`${f.a} ${f.tap} absolute w-[13%] ${className}`} style={at(delay)}>
@@ -247,14 +269,7 @@ const ART: ReactNode[] = [
         7 500 FCFA
       </p>
       <div className={`${f.a} ${f.rise} absolute inset-x-[7%] top-[45%] flex gap-[1.4cqw]`} style={at(0.6)}>
-        {["MTN MoMo"].map((op, k) => (
-          <span
-            key={op}
-            className={`${k === 0 ? `${f.a} ${f.select}` : ""} flex-1 rounded-full border-2 border-ligne bg-white py-[1.1cqw] text-center text-[2.9cqw] font-extrabold text-marine`}
-          >
-            {op}
-          </span>
-        ))}
+        <OperatorChips />
       </div>
       <ScreenButton label="Payer" color="bg-marine" delay={0.6} />
       <Success label="Paiement envoyé" delay={2.6} />
