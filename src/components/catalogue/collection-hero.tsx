@@ -8,13 +8,14 @@ import bebes from "../../../public/accueil/hero-bebes.webp";
 import chaussures from "../../../public/accueil/hero-chaussures-accessoires.webp";
 import filles from "../../../public/accueil/hero-filles.webp";
 import garcons from "../../../public/accueil/hero-garcons.webp";
+import produits from "../../../public/accueil/hero-produits.webp";
 
 export type CollectionKey = CategorySlug | "tous";
 
 /**
  * Habillage d'une page du catalogue (maquettes « Collection ») : bandeau, couleurs des prix et des boutons.
  * Les bandeaux sont des images 3:1, l'enfant à droite et un fond uni à gauche : `bg` reprend exactement ce fond.
- * « Tous » (recherche, liste complète) n'a pas de bandeau : ce n'est pas une page du menu.
+ * « Tous » (la liste complète) a le sien : les quatre catégories en mosaïque. Une recherche n'en a pas (voir la page).
  */
 export type CollectionTheme = {
   title: string;
@@ -28,6 +29,8 @@ export type CollectionTheme = {
     nameColor: string;
     textColor: string;
     cta: string;
+    /** Texte du bouton ; « Découvrir la collection » par défaut. */
+    ctaLabel?: string;
     crown?: string;
   } | null;
   price: string;
@@ -40,7 +43,18 @@ export type CollectionTheme = {
 export const COLLECTIONS: Record<CollectionKey, CollectionTheme> = {
   tous: {
     title: "Nos produits",
-    hero: null,
+    hero: {
+      image: produits,
+      bg: "bg-[#fff7d6]",
+      lead: "Toute la boutique",
+      name: "Nos produits",
+      text: "Bébés, filles, garçons, chaussures et accessoires, de 0 à 12 ans.",
+      leadColor: "text-marine",
+      nameColor: "text-[#e0177f]",
+      textColor: "text-marine/80",
+      cta: "bg-jaune-vif text-marine",
+      ctaLabel: "Voir les articles",
+    },
     price: "text-marine",
     button: "bg-jaune-vif text-marine",
     soft: "bg-jaune-pale",
@@ -130,7 +144,7 @@ export const COLLECTIONS: Record<CollectionKey, CollectionTheme> = {
 /** Bandeau d'une collection, à la hauteur de l'écran : l'enfant à droite, le texte sur le fond uni à gauche. */
 export function CollectionHero({ hero: h }: { hero: NonNullable<CollectionTheme["hero"]> }) {
   return (
-    <ScreenHero image={h.image} bg={h.bg} label={`Collection ${h.name}`}>
+    <ScreenHero image={h.image} bg={h.bg} label={h.lead === "Collection" ? `Collection ${h.name}` : h.name}>
       {h.crown && <Crown className={`mb-1 hidden size-12 -rotate-6 lg:block ${h.crown}`} strokeWidth={1.75} aria-hidden />}
       <p className="font-titre font-bold leading-[0.95]">
         <span className={`block text-[2rem] sm:text-5xl ${h.leadColor}`}>{h.lead}</span>
@@ -141,7 +155,7 @@ export function CollectionHero({ hero: h }: { hero: NonNullable<CollectionTheme[
         href="#articles"
         className={`mt-6 inline-flex items-center gap-2 rounded-full px-7 py-3.5 font-extrabold shadow-lg shadow-black/10 transition hover:brightness-105 ${h.cta}`}
       >
-        Découvrir la collection
+        {h.ctaLabel ?? "Découvrir la collection"}
       </Link>
     </ScreenHero>
   );

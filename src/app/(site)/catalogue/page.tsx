@@ -65,7 +65,8 @@ async function Catalogue({ searchParams }: Pick<PageProps<"/catalogue">, "search
 
   return (
     <>
-      {theme.hero && <CollectionHero hero={theme.hero} />}
+      {/* Résultats d'une recherche : directement la liste, sans bandeau. */}
+      {theme.hero && !q && <CollectionHero hero={theme.hero} />}
 
       <section id="articles" className="scroll-mt-20 bg-white px-4 pb-14 pt-8 sm:px-8 sm:pt-10">
         <div className="mx-auto max-w-6xl">
