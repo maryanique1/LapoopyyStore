@@ -36,14 +36,15 @@ export function ProductCard({
 
   return (
     <article className="group relative flex h-full flex-col overflow-hidden rounded-2xl bg-white shadow-[0_2px_16px_rgba(17,37,70,0.07)] ring-1 ring-ligne/80 transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-black/8">
-      <div className={`relative isolate overflow-hidden bg-[#f4f4f6] ${compact ? "aspect-square sm:aspect-4/3" : "aspect-square"}`}>
+      {/* Format portrait 3:4, celui de presque toutes les photos : la photo remplit la carte, sans être déformée ni (presque) coupée. */}
+      <div className="relative isolate aspect-3/4 overflow-hidden bg-[#f4f4f6]">
         {photo ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={photo}
             alt=""
             loading={priority ? "eager" : "lazy"}
-            className={`size-full object-contain mix-blend-multiply ${compact ? "p-3" : ""} transition duration-500 group-hover:scale-[1.04] ${stock === 0 && !p.demo ? "opacity-50 grayscale" : ""}`}
+            className={`size-full object-cover transition duration-500 group-hover:scale-[1.04] ${stock === 0 && !p.demo ? "opacity-50 grayscale" : ""}`}
           />
         ) : (
           <div className="grid size-full place-items-center text-gris/30">

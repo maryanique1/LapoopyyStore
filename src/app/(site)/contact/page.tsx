@@ -127,7 +127,7 @@ async function ContactBlock() {
           ))}
         </Detail>
         <Detail icon={<Truck />} tone="bg-[linear-gradient(135deg,#4cc0ff_0%,#1584e0_100%)]" title="Retrait et livraison">
-          En boutique, ou par un coursier partenaire, payé à la réception
+          En boutique, ou par un coursier : la livraison se paie au coursier, à la réception
         </Detail>
         <Detail icon={<Wallet />} tone="bg-[linear-gradient(135deg,#ffbe3b_0%,#f08a00_100%)]" title="Paiement">
           Mobile Money : {operatorsText(await getPaymentOperators())}

@@ -44,7 +44,7 @@ export function CheckoutForm({ article, defaults, lockMinutes }: Props) {
           <Choice name="delivery_mode" value="retrait" current={delivery} onChange={setDelivery} icon={<Store />} title="Retrait en boutique">
             À Fidjrossè, dès que la commande est prête.
           </Choice>
-          <Choice name="delivery_mode" value="coursier" current={delivery} onChange={setDelivery} icon={<Truck />} title="Coursier partenaire">
+          <Choice name="delivery_mode" value="coursier" current={delivery} onChange={setDelivery} icon={<Truck />} title="Coursier">
             Livré chez vous ; le coursier se paie à la livraison.
           </Choice>
         </div>

@@ -166,7 +166,7 @@ async function Cart({ searchParams }: Pick<PageProps<"/panier">, "searchParams">
             </li>
             <li className="flex gap-2">
               <Truck className="mt-0.5 size-4 shrink-0 text-ciel-fonce" aria-hidden />
-              Retrait en boutique ou coursier partenaire
+              Retrait en boutique ou coursier
             </li>
             <li className="flex gap-2">
               <Lock className="mt-0.5 size-4 shrink-0 text-ciel-fonce" aria-hidden />

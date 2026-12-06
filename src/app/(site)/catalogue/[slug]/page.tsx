@@ -129,7 +129,7 @@ async function ArticleView({ params }: Pick<PageProps<"/catalogue/[slug]">, "par
                   icon: BadgeCheck,
                   text: free.length === 1 && free[0].available === 1 && !p.price_on_request ? "Pièce unique : un seul exemplaire" : "Article importé, en petite quantité",
                 },
-                { icon: Truck, text: "Retrait en boutique, ou livraison par coursier partenaire (payée à la livraison)" },
+                { icon: Truck, text: "Retrait en boutique, ou livraison par coursier : le coursier se paie à la livraison" },
                 { icon: Store, text: "Ni reprise ni remboursement : posez vos questions avant de payer" },
               ].map(({ icon: Icon, text }) => (
                 <li key={text} className="flex gap-2.5">

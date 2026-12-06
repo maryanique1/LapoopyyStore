@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { Banknote, Boxes, History, Hourglass, PackageX } from "lucide-react";
 import { PageSkeleton } from "@/components/dashboard/skeleton";
@@ -22,7 +23,7 @@ type VariantRow = {
   size: string | null;
   age_range: string | null;
   stock_qty: number;
-  products: { name: string; price: number; price_on_request: boolean; status: string };
+  products: { id: string; name: string; price: number; price_on_request: boolean; status: string };
 };
 
 type MovementRow = {
@@ -31,7 +32,7 @@ type MovementRow = {
   quantity: number;
   note: string | null;
   created_at: string;
-  product_variants: { reference: string; products: { name: string } | null } | null;
+  product_variants: { reference: string; products: { id: string; name: string } | null } | null;
   actor: { full_name: string } | null;
 };
 
@@ -52,14 +53,14 @@ async function StockView() {
     supabase.rpc("admin_dashboard"),
     supabase
       .from("product_variants")
-      .select("id, reference, size, age_range, stock_qty, products!inner(name, price, price_on_request, status)")
+      .select("id, reference, size, age_range, stock_qty, products!inner(id, name, price, price_on_request, status)")
       .neq("products.status", "archivee")
       .is("deleted_at", null)
       .order("stock_qty")
       .limit(500),
     supabase
       .from("stock_movements")
-      .select("id, type, quantity, note, created_at, product_variants(reference, products(name)), actor:profiles(full_name)")
+      .select("id, type, quantity, note, created_at, product_variants(reference, products(id, name)), actor:profiles(full_name)")
       .order("created_at", { ascending: false })
       .limit(25),
   ]);
@@ -90,10 +91,16 @@ async function StockView() {
           ) : (
             <Table head={["Référence", "Pièce", "Taille", "Prix", "Stock"]} caption="Inventaire">
               {variants.map((v) => (
-                <tr key={v.id} className="hover:bg-creme/60">
+                // Toute la ligne ouvre la fiche de l'article (le lien du nom s'étend sur la ligne).
+                <tr key={v.id} className="relative cursor-pointer hover:bg-creme/60">
                   <td className={`${td} font-mono text-xs font-bold`}>{v.reference}</td>
                   <td className={td}>
-                    <span className="block max-w-56 truncate font-bold">{v.products.name}</span>
+                    <Link
+                      href={`/admin/pieces/${v.products.id}`}
+                      className="block max-w-56 truncate font-bold text-encre after:absolute after:inset-0 hover:text-ciel-fonce focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ciel"
+                    >
+                      {v.products.name}
+                    </Link>
                     {v.products.status === "brouillon" && <span className="text-xs text-gris">Brouillon</span>}
                   </td>
                   <td className={`${td} whitespace-nowrap text-gris`}>{[v.size, v.age_range].filter(Boolean).join(" · ") || "–"}</td>
@@ -117,7 +124,7 @@ async function StockView() {
               {moves.map((m) => {
                 const meta = MOVEMENT[m.type] ?? { label: m.type, tone: "neutre" as Tone };
                 return (
-                  <li key={m.id} className="flex items-start gap-3 py-3">
+                  <li key={m.id} className="relative flex items-start gap-3 py-3">
                     <span
                       className={`mt-0.5 w-12 shrink-0 text-right font-titre text-lg font-bold tabular-nums ${m.quantity < 0 ? "text-rose-fonce" : "text-vert-fonce"}`}
                     >
@@ -125,7 +132,13 @@ async function StockView() {
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-bold text-encre">
-                        {m.product_variants?.products?.name ?? "Pièce supprimée"}
+                        {m.product_variants?.products ? (
+                          <Link href={`/admin/pieces/${m.product_variants.products.id}`} className="after:absolute after:inset-0 hover:text-ciel-fonce">
+                            {m.product_variants.products.name}
+                          </Link>
+                        ) : (
+                          "Pièce supprimée"
+                        )}
                         <span className="font-mono text-xs text-gris"> {m.product_variants?.reference}</span>
                       </p>
                       <p className="text-xs text-gris">
