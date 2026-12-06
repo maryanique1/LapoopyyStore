@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { RotateCw, Shirt, ShoppingCart } from "lucide-react";
-import { photoMiniUrl } from "@/lib/catalogue";
+import { MessageCircle, RotateCw, Shirt, ShoppingCart } from "lucide-react";
+import { photoMiniUrl, PRICE_ON_REQUEST, priceText } from "@/lib/catalogue";
 import { coverPath, stockOf, type CatalogueProduct } from "@/lib/catalogue-data";
 import { formatFcfa } from "@/lib/format";
 import { QuickAdd } from "./quick-add";
@@ -31,6 +31,8 @@ export function ProductCard({
   const sizes = [...new Set(available.map((v) => v.size || v.age_range).filter(Boolean))];
   const has360 = p.images.filter((i) => i.kind === "vue_360").length >= 2;
   const href = p.demo ? `/catalogue/demo?article=${p.slug}` : `/catalogue/${p.slug}`;
+  // Prix sur demande : pas de panier, la fiche propose d'écrire sur WhatsApp.
+  const onRequest = p.price_on_request && stock > 0;
 
   return (
     <article className="group relative flex h-full flex-col overflow-hidden rounded-2xl bg-white shadow-[0_2px_16px_rgba(17,37,70,0.07)] ring-1 ring-ligne/80 transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-black/8">
@@ -54,7 +56,7 @@ export function ProductCard({
           ) : stock === 0 ? (
             <span className="rounded-full bg-encre px-2.5 py-1 text-xs font-extrabold text-white">Vendu</span>
           ) : null}
-          {p.compare_at_price && stock > 0 ? (
+          {p.compare_at_price && stock > 0 && !p.price_on_request ? (
             <span className="rounded-full bg-jaune-vif px-2.5 py-1 text-xs font-extrabold text-marine shadow-sm">Promo</span>
           ) : null}
         </div>
@@ -67,30 +69,44 @@ export function ProductCard({
       </div>
 
       {compact ? (
-        <div className="flex flex-1 flex-col p-3.5 sm:p-4">
+        <div className="@container flex flex-1 flex-col p-3.5 sm:p-4">
           <h3 className="text-[15px] font-semibold leading-snug text-marine">
             <Link href={href} className="after:absolute after:inset-0">
               {p.name}
             </Link>
           </h3>
-          <div className="mt-auto flex items-end justify-between gap-2 pt-3">
-            <p className="flex flex-wrap items-baseline gap-x-2 tabular-nums">
-              <span className="font-extrabold text-marine">{formatFcfa(p.price)}</span>
-              {p.compare_at_price ? <span className="text-sm text-gris line-through">{formatFcfa(p.compare_at_price)}</span> : null}
-            </p>
-            {available.length === 1 ? (
-              <QuickAdd slug={p.slug} variant={available[0].id} name={p.name} />
-            ) : available.length > 1 ? (
+          {/* Prix sur demande : une seule pastille « Contactez-nous » à la place du prix et du bouton (tient sur une ligne au téléphone). */}
+          {onRequest ? (
+            <div className="mt-auto pt-3">
               <Link
                 href={href}
-                className="relative z-10 grid size-10 shrink-0 place-items-center rounded-xl bg-jaune-vif text-marine shadow-sm transition hover:brightness-95"
-                aria-label={`Choisir la taille de « ${p.name} »`}
-                title="Choisir la taille"
+                className="relative z-10 flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-full bg-vert-pale px-3 py-2.5 text-sm font-extrabold text-vert-fonce shadow-sm transition hover:bg-vert/30"
+                aria-label={`Contactez-nous pour le prix de « ${p.name} »`}
               >
-                <ShoppingCart className="size-5" aria-hidden />
+                <MessageCircle className="size-[18px] @max-[11rem]:hidden" aria-hidden />
+                {PRICE_ON_REQUEST}
               </Link>
-            ) : null}
-          </div>
+            </div>
+          ) : (
+            <div className="mt-auto flex items-end justify-between gap-2 pt-3">
+              <p className="flex flex-wrap items-baseline gap-x-2 tabular-nums">
+                <span className="font-extrabold text-marine">{priceText(p)}</span>
+                {p.compare_at_price && !p.price_on_request ? <span className="text-sm text-gris line-through">{formatFcfa(p.compare_at_price)}</span> : null}
+              </p>
+              {available.length === 1 ? (
+                <QuickAdd slug={p.slug} variant={available[0].id} name={p.name} />
+              ) : available.length > 1 ? (
+                <Link
+                  href={href}
+                  className="relative z-10 grid size-10 shrink-0 place-items-center rounded-xl bg-jaune-vif text-marine shadow-sm transition hover:brightness-95"
+                  aria-label={`Choisir la taille de « ${p.name} »`}
+                  title="Choisir la taille"
+                >
+                  <ShoppingCart className="size-5" aria-hidden />
+                </Link>
+              ) : null}
+            </div>
+          )}
         </div>
       ) : (
         <div className="@container flex flex-1 flex-col p-3 sm:p-3.5">
@@ -101,11 +117,19 @@ export function ProductCard({
           </h3>
           {sizes.length > 0 && <p className="mt-0.5 truncate text-sm text-gris">({sizes.join(" · ")})</p>}
           <p className="mt-1.5 flex flex-wrap items-baseline gap-x-2 tabular-nums">
-            <span className={`font-titre text-lg font-bold ${accent.price}`}>{formatFcfa(p.price)}</span>
-            {p.compare_at_price ? <span className="text-sm text-gris line-through">{formatFcfa(p.compare_at_price)}</span> : null}
+            <span className={`font-titre text-lg font-bold ${accent.price}`}>{priceText(p)}</span>
+            {p.compare_at_price && !p.price_on_request ? <span className="text-sm text-gris line-through">{formatFcfa(p.compare_at_price)}</span> : null}
           </p>
           <div className="mt-auto pt-3">
-            {available.length === 1 ? (
+            {onRequest ? (
+              <Link
+                href={href}
+                className="relative z-10 flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-full bg-vert-fonce px-4 py-2.5 text-sm font-extrabold text-white shadow-sm transition hover:brightness-110 @max-[11rem]:px-2 @max-[11rem]:text-[13px]"
+              >
+                <MessageCircle className="size-5 @max-[11rem]:hidden" aria-hidden />
+                Demander le prix
+              </Link>
+            ) : available.length === 1 ? (
               <QuickAdd slug={p.slug} variant={available[0].id} name={p.name} wide tone={accent.button} />
             ) : available.length > 1 ? (
               <Link

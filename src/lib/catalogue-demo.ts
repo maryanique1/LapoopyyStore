@@ -45,6 +45,8 @@ export async function getDemoProducts({
     description: article.description,
     price: article.price,
     compare_at_price: null,
+    price_on_request: false,
+    featured: false,
     audience: article.category === "filles" ? "fille" : article.category === "garcons" ? "garcon" : "mixte",
     brand: null,
     hanger_image_path: null,

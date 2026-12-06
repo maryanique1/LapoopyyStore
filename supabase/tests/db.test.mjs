@@ -373,6 +373,25 @@ await as(ids.admin, async () => {
   check("tableau admin : CA boutique compté", Number(d.revenue_shop) > 0 && sum("shop") === Number(d.revenue_shop), String(d.revenue_shop));
 });
 
+// --- Prix sur demande (chaussures, accessoires…) ----------------------------------------------
+const vSurDemande = await as(ids.admin, async () => {
+  const cat = await one("select id from public.categories where slug = 'chaussures-accessoires'");
+  const sac = await one(
+    "insert into public.products (category_id, name, slug, price, price_on_request, featured, status) values ($1, 'Sac nœud', 'sac-noeud', 0, true, true, 'publiee') returning id",
+    [cat.id],
+  );
+  return (await one("insert into public.product_variants (product_id, reference, stock_qty) values ($1, 'LPS-0003', 1) returning id", [sac.id])).id;
+});
+await as(ids.c3, async () => {
+  check("prix sur demande : lisible par les clients", (await one("select price_on_request, featured from public.products where slug = 'sac-noeud'"))?.price_on_request === true);
+  await expectError("prix sur demande : pas de panier", "PRIX_SUR_DEMANDE", () => db.query("select public.add_to_cart($1)", [vSurDemande]));
+  await expectError("prix sur demande : pas de commande en ligne", "PRIX_SUR_DEMANDE", () =>
+    db.query("select public.create_order($1, 'maintenant', 'retrait', null, 'Client 3', '+22900000003', true)", [
+      JSON.stringify([{ variant_id: vSurDemande, quantity: 1 }]),
+    ]),
+  );
+});
+
 // --- Bilan ---------------------------------------------------------------------------
 console.log(`\n${passed} vérifications réussies, ${failures.length} échec(s).`);
 for (const f of failures) console.log("  ÉCHEC :", f);

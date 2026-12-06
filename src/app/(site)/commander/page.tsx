@@ -44,7 +44,7 @@ async function Checkout({ searchParams }: Pick<PageProps<"/commander">, "searchP
   if (article) {
     const { data } = await supabase
       .from("product_variants")
-      .select("id, size, age_range, products!inner(name, slug, price, status, hanger_image_path, product_images(path, kind, position))")
+      .select("id, size, age_range, products!inner(name, slug, price, price_on_request, status, hanger_image_path, product_images(path, kind, position))")
       .eq("id", article)
       .eq("products.status", "publiee")
       .maybeSingle();
@@ -52,10 +52,10 @@ async function Checkout({ searchParams }: Pick<PageProps<"/commander">, "searchP
       id: string;
       size: string | null;
       age_range: string | null;
-      products: { name: string; slug: string; price: number; hanger_image_path: string | null; product_images: { path: string; kind: "detail" | "vue_360"; position: number }[] };
+      products: { name: string; slug: string; price: number; price_on_request: boolean; hanger_image_path: string | null; product_images: { path: string; kind: "detail" | "vue_360"; position: number }[] };
     } | null;
     const free = row ? ((await getAvailability([row.id])).get(row.id)?.available ?? 0) : 0;
-    if (row && free > 0) {
+    if (row && free > 0 && !row.products.price_on_request) {
       items = [
         {
           id: row.id,

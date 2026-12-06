@@ -21,18 +21,52 @@ type Props = {
   variants: PanelVariant[];
   /** visiteur (sera invité à se connecter), client, ou équipe (pas d'achat avec ce compte). */
   viewer: "visiteur" | "client" | "equipe";
+  /** Prix sur demande : pas de panier ni de commande, on écrit à la boutique. */
+  onRequest?: boolean;
   whatsapp: string;
   phone: string;
   phoneDisplay: string;
 };
 
 /** Choix de la taille, puis « Ajouter au panier » ou « Commander » ; une question passe par WhatsApp. */
-export function PurchasePanel({ slug, variants, viewer, whatsapp, phone, phoneDisplay }: Props) {
+export function PurchasePanel({ slug, variants, viewer, onRequest = false, whatsapp, phone, phoneDisplay }: Props) {
   const free = variants.filter((v) => v.available > 0);
   const [selected, setSelected] = useState<string>(free.length === 1 ? free[0].id : "");
   const [state, action] = useActionState<ActionState, FormData>(addToCart, null);
   const soldOut = free.length === 0;
   const beingPaid = soldOut && variants.some((v) => v.blocked);
+
+  if (onRequest) {
+    return soldOut ? (
+      <p className="mt-6 rounded-2xl bg-white px-4 py-3 font-semibold text-gris ring-1 ring-ligne">
+        Cet article est vendu. Écrivez-nous : nous avons peut-être un article proche.
+      </p>
+    ) : (
+      <div className="mt-6 rounded-3xl bg-white p-5 ring-1 ring-ligne">
+        <p className="font-titre text-xl font-bold text-encre">Prix sur demande</p>
+        <p className="mt-1 text-gris">Écrivez-nous : nous vous répondons avec le prix, et les couleurs et tailles disponibles.</p>
+        <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+          <a
+            href={whatsapp}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-vert-fonce px-6 py-4 font-extrabold text-white shadow-lg shadow-vert-fonce/25 transition hover:brightness-110"
+          >
+            <MessageCircle className="size-5" aria-hidden />
+            Demander le prix
+            <span className="sr-only"> sur WhatsApp</span>
+          </a>
+          <a
+            href={`tel:${phone}`}
+            className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-white px-6 py-4 font-extrabold text-encre ring-1 ring-ligne transition hover:bg-jaune-pale"
+          >
+            <Phone className="size-5 text-ciel-fonce" aria-hidden />
+            {phoneDisplay}
+          </a>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <form action={action} className="mt-6">

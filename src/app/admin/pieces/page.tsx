@@ -21,6 +21,8 @@ type ProductRow = {
   brand: string | null;
   price: number;
   compare_at_price: number | null;
+  price_on_request: boolean;
+  featured: boolean;
   audience: string;
   status: ProductStatus;
   updated_at: string;
@@ -53,7 +55,7 @@ async function ArticlesView({ searchParams }: Pick<PageProps<"/admin/pieces">, "
   let query = supabase
     .from("products")
     .select(
-      "id, name, brand, price, compare_at_price, audience, status, updated_at, hanger_image_path, product_variants(stock_qty, size, age_range), product_images(path, kind, position)",
+      "id, name, brand, price, compare_at_price, price_on_request, featured, audience, status, updated_at, hanger_image_path, product_variants(stock_qty, size, age_range), product_images(path, kind, position)",
     )
     .order("updated_at", { ascending: false })
     .limit(500);
@@ -162,8 +164,9 @@ async function ArticlesView({ searchParams }: Pick<PageProps<"/admin/pieces">, "
                       </div>
                     </td>
                     <td className={`${td} whitespace-nowrap tabular-nums`}>
-                      <span className="font-extrabold">{formatFcfa(p.price)}</span>
-                      {p.compare_at_price ? <span className="block text-xs text-gris line-through">{formatFcfa(p.compare_at_price)}</span> : null}
+                      <span className="font-extrabold">{p.price_on_request ? "Sur demande" : formatFcfa(p.price)}</span>
+                      {p.featured && <span className="block text-xs font-bold text-rose-fonce">Mis en avant</span>}
+                      {p.compare_at_price && !p.price_on_request ? <span className="block text-xs text-gris line-through">{formatFcfa(p.compare_at_price)}</span> : null}
                     </td>
                     <td className={td}>
                       <span className={`font-extrabold tabular-nums ${stock === 0 ? "text-rose-fonce" : ""}`}>{stock === 0 ? "Épuisé" : `${stock} en stock`}</span>

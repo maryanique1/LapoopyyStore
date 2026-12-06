@@ -22,7 +22,7 @@ type VariantRow = {
   size: string | null;
   age_range: string | null;
   stock_qty: number;
-  products: { name: string; price: number; status: string };
+  products: { name: string; price: number; price_on_request: boolean; status: string };
 };
 
 type MovementRow = {
@@ -52,7 +52,7 @@ async function StockView() {
     supabase.rpc("admin_dashboard"),
     supabase
       .from("product_variants")
-      .select("id, reference, size, age_range, stock_qty, products!inner(name, price, status)")
+      .select("id, reference, size, age_range, stock_qty, products!inner(name, price, price_on_request, status)")
       .neq("products.status", "archivee")
       .order("stock_qty")
       .limit(500),
@@ -94,7 +94,7 @@ async function StockView() {
                     {v.products.status === "brouillon" && <span className="text-xs text-gris">Brouillon</span>}
                   </td>
                   <td className={`${td} whitespace-nowrap text-gris`}>{[v.size, v.age_range].filter(Boolean).join(" · ") || "–"}</td>
-                  <td className={`${td} whitespace-nowrap tabular-nums`}>{formatFcfa(v.products.price)}</td>
+                  <td className={`${td} whitespace-nowrap tabular-nums`}>{v.products.price_on_request ? "Sur demande" : formatFcfa(v.products.price)}</td>
                   <td className={td}>
                     {v.stock_qty === 0 ? <Pill tone="rose">Épuisé</Pill> : <span className="font-extrabold tabular-nums">{v.stock_qty}</span>}
                   </td>

@@ -16,6 +16,8 @@ export type ProductInitial = {
   audience: string;
   price: number;
   compare_at_price: number | null;
+  price_on_request: boolean;
+  featured: boolean;
   brand: string | null;
   description: string;
 };
@@ -33,6 +35,9 @@ export function ProductForm({ product }: Props) {
   const v = state.values;
   const e = state.fieldErrors ?? {};
   const val = (k: keyof ProductInitial, fallback = "") => v?.[k] ?? (product?.[k] == null ? fallback : String(product[k]));
+  // Cases à cocher : la valeur renvoyée après une erreur, sinon celle de l'article.
+  const checked = (k: "price_on_request" | "featured") => (v ? v[k] === "1" : Boolean(product?.[k]));
+  const [onRequest, setOnRequest] = useState(() => checked("price_on_request"));
 
   return (
     <form action={action} className="space-y-5" noValidate>
@@ -87,18 +92,45 @@ export function ProductForm({ product }: Props) {
         <Field label="Marque (facultatif)" name="brand" maxLength={60} placeholder="Ex. : Zara Kids" defaultValue={val("brand")} error={e.brand} />
       </div>
 
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-        <Field label="Prix (FCFA)" name="price" inputMode="numeric" required placeholder="12500" defaultValue={val("price")} error={e.price} />
-        <Field
-          label="Ancien prix (facultatif)"
-          name="compare_at_price"
-          inputMode="numeric"
-          placeholder="15000"
-          hint="Affiché barré, pour une promotion."
-          defaultValue={val("compare_at_price")}
-          error={e.compare_at_price}
+      <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-creme px-4 py-3">
+        <input
+          type="checkbox"
+          name="price_on_request"
+          value="1"
+          checked={onRequest}
+          onChange={(ev) => setOnRequest(ev.target.checked)}
+          className="mt-1 size-[18px] shrink-0 accent-rose-fonce"
         />
-      </div>
+        <span>
+          <span className="block font-bold text-encre">Prix sur demande</span>
+          <span className="block text-sm text-gris">
+            Le site affiche « Contactez-nous » à la place du prix. Pas de panier ni de commande en ligne : le client vous écrit sur WhatsApp.
+          </span>
+        </span>
+      </label>
+
+      {!onRequest && (
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+          <Field label="Prix (FCFA)" name="price" inputMode="numeric" required placeholder="12500" defaultValue={val("price") === "0" ? "" : val("price")} error={e.price} />
+          <Field
+            label="Ancien prix (facultatif)"
+            name="compare_at_price"
+            inputMode="numeric"
+            placeholder="15000"
+            hint="Affiché barré, pour une promotion."
+            defaultValue={val("compare_at_price")}
+            error={e.compare_at_price}
+          />
+        </div>
+      )}
+
+      <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-creme px-4 py-3">
+        <input type="checkbox" name="featured" value="1" defaultChecked={checked("featured")} className="mt-1 size-[18px] shrink-0 accent-rose-fonce" />
+        <span>
+          <span className="block font-bold text-encre">Mettre en avant</span>
+          <span className="block text-sm text-gris">L&apos;article passe en tête du catalogue, par exemple quand il a une belle photo.</span>
+        </span>
+      </label>
 
       {!product && <VariantRows key={v?.variants ?? ""} saved={v?.variants} error={e.variants} />}
 

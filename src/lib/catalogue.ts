@@ -1,5 +1,5 @@
 import { supabaseUrl } from "@/lib/env";
-import type { Tone } from "@/lib/format";
+import { formatFcfa, type Tone } from "@/lib/format";
 
 // Catalogue : libellés, adresses des photos et petits outils partagés par le site et le back-office.
 
@@ -75,4 +75,17 @@ export function randomCode(length: number) {
 /** Lien de partage WhatsApp vers la boutique, à propos d'une pièce. */
 export function pieceMessage(name: string, size?: string | null) {
   return `Bonjour Lapoopyy Store ! Je suis intéressé(e) par « ${name} »${size ? ` (${size})` : ""}.`;
+}
+
+/** Message WhatsApp pour un article à prix sur demande. */
+export function priceRequestMessage(name: string) {
+  return `Bonjour Lapoopyy Store ! Je voudrais le prix de « ${name} », et les couleurs et tailles disponibles.`;
+}
+
+/** Ce qu'on affiche à la place du prix d'un article à prix sur demande. */
+export const PRICE_ON_REQUEST = "Contactez-nous";
+
+/** Prix affiché d'un article : « Contactez-nous » s'il est sur demande. */
+export function priceText(p: { price: number; price_on_request?: boolean }) {
+  return p.price_on_request ? PRICE_ON_REQUEST : formatFcfa(p.price);
 }

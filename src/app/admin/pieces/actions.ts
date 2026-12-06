@@ -51,6 +51,8 @@ type ProductFields = {
   audience: string;
   price: number;
   compare_at_price: number | null;
+  price_on_request: boolean;
+  featured: boolean;
   brand: string | null;
   description: string;
 };
@@ -64,15 +66,19 @@ function readProduct(formData: FormData): { fields?: ProductFields; fieldErrors:
     compare_at_price: text(formData, "compare_at_price"),
     brand: text(formData, "brand"),
     description: String(formData.get("description") ?? "").trim(),
+    price_on_request: formData.get("price_on_request") === "1" ? "1" : "",
+    featured: formData.get("featured") === "1" ? "1" : "",
   };
+  const onRequest = values.price_on_request === "1";
   const fieldErrors: Record<string, string> = {};
   if (values.name.length < 2) fieldErrors.name = "Donnez un nom à l'article.";
   else if (values.name.length > 120) fieldErrors.name = "Nom trop long (120 caractères au plus).";
   if (!findCategory(values.category)) fieldErrors.category = "Choisissez la catégorie de l'article.";
   if (!AUDIENCES.some((a) => a.value === values.audience)) fieldErrors.audience = "Choisissez fille, garçon ou mixte.";
-  const price = amount(values.price);
-  if (price === null || Number.isNaN(price) || price <= 0) fieldErrors.price = "Prix en FCFA, en chiffres. Exemple : 12500.";
-  const compare = amount(values.compare_at_price);
+  // Prix sur demande : pas de prix (0 en base) ni d'ancien prix.
+  const price = onRequest ? 0 : amount(values.price);
+  if (!onRequest && (price === null || Number.isNaN(price) || price <= 0)) fieldErrors.price = "Prix en FCFA, en chiffres. Exemple : 12500.";
+  const compare = onRequest ? null : amount(values.compare_at_price);
   if (compare !== null && (Number.isNaN(compare) || (price && compare <= price)))
     fieldErrors.compare_at_price = "Ancien prix : plus élevé que le prix, ou laissez vide.";
   if (values.brand.length > 60) fieldErrors.brand = "Marque trop longue (60 caractères au plus).";
@@ -87,6 +93,8 @@ function readProduct(formData: FormData): { fields?: ProductFields; fieldErrors:
       audience: values.audience,
       price: price as number,
       compare_at_price: compare,
+      price_on_request: onRequest,
+      featured: values.featured === "1",
       brand: values.brand || null,
       description: values.description,
     },
@@ -198,13 +206,13 @@ export async function setProductStatus(_prev: FormState, formData: FormData): Pr
   if (status === "publiee") {
     const { data: p } = await supabase
       .from("products")
-      .select("price, description, category_id, hanger_image_path, product_variants(stock_qty), product_images(id)")
+      .select("price, price_on_request, description, category_id, hanger_image_path, product_variants(stock_qty), product_images(id)")
       .eq("id", id)
       .maybeSingle();
     if (!p) return { error: "Article introuvable." };
     const missing: string[] = [];
     if (!p.category_id) missing.push("une catégorie");
-    if (!(p.price > 0)) missing.push("un prix");
+    if (!(p.price > 0) && !p.price_on_request) missing.push("un prix (ou « Prix sur demande »)");
     if (!p.description?.trim()) missing.push("une description");
     if (!p.product_variants.some((v: { stock_qty: number }) => v.stock_qty > 0)) missing.push("un exemplaire en stock");
     if (!p.hanger_image_path && p.product_images.length === 0) missing.push("au moins une photo");

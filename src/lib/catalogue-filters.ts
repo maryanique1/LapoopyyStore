@@ -98,13 +98,16 @@ export function applyFilters(products: CatalogueProduct[], f: Filters, buckets: 
   const list = products.filter((p) => {
     if (chosen.length && !chosen.some((b) => inBucket(p, b))) return false;
     if (f.taille && !p.variants.some((v) => sameSize(sizeLabel(v), f.taille))) return false;
+    if ((f.prixMin !== null || f.prixMax !== null) && p.price_on_request) return false;
     if (f.prixMin !== null && p.price < f.prixMin) return false;
     if (f.prixMax !== null && p.price > f.prixMax) return false;
     if (f.dispo.length === 1) return f.dispo[0] === "stock" ? stockOf(p) > 0 : stockOf(p) === 0;
     return true;
   });
-  if (f.tri === "prix-croissant") list.sort((a, b) => a.price - b.price);
-  if (f.tri === "prix-decroissant") list.sort((a, b) => b.price - a.price);
+  // Tri par prix : les articles à prix sur demande à la fin.
+  const onRequest = (a: CatalogueProduct, b: CatalogueProduct) => Number(a.price_on_request) - Number(b.price_on_request);
+  if (f.tri === "prix-croissant") list.sort((a, b) => onRequest(a, b) || a.price - b.price);
+  if (f.tri === "prix-decroissant") list.sort((a, b) => onRequest(a, b) || b.price - a.price);
   return list;
 }
 

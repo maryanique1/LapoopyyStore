@@ -65,8 +65,9 @@ export function QuickAdd({
       <span className="sr-only" role="status">
         {state?.success ?? ""}
       </span>
+      {/* Bulle au-dessus du bouton, de la largeur du bas de la carte (100cqw) : elle ne déborde jamais de la carte. */}
       {state?.error && (
-        <p role="alert" className="absolute bottom-full right-0 mb-2 w-56 rounded-xl bg-marine px-3 py-2 text-xs font-semibold leading-snug text-white shadow-lg">
+        <p role="alert" className="absolute bottom-full right-0 mb-2 w-[100cqw] rounded-xl bg-marine px-3 py-2 text-xs font-semibold leading-snug text-white shadow-lg">
           {state.error}
         </p>
       )}

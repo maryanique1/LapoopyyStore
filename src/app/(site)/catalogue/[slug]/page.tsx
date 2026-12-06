@@ -8,7 +8,7 @@ import { ProductCard } from "@/components/catalogue/product-card";
 import { PurchasePanel } from "@/components/catalogue/purchase-panel";
 import { SizeGuide } from "@/components/catalogue/size-guide";
 import { getCurrentUser, isAdminRole } from "@/lib/auth/session";
-import { AUDIENCE_LABEL, findCategory, photoMiniUrl, photoUrl, pieceMessage } from "@/lib/catalogue";
+import { AUDIENCE_LABEL, findCategory, photoMiniUrl, photoUrl, pieceMessage, priceRequestMessage, priceText } from "@/lib/catalogue";
 import { sizeHint } from "@/lib/size-guide";
 import { coverPath, getAvailability, getPiece, getRelated, type CatalogueProduct } from "@/lib/catalogue-data";
 import { formatFcfa, whatsappLink } from "@/lib/format";
@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: PageProps<"/catalogue/[slug]"
   const summary = p.description ? `${p.description.slice(0, 140)}${p.description.length > 140 ? "…" : ""} ` : "";
   return {
     title: p.name,
-    description: `${p.name}, ${formatFcfa(p.price)}. ${summary}Lapoopyy Store, vêtements enfants à Cotonou.`,
+    description: `${p.name}, ${p.price_on_request ? "prix sur demande" : formatFcfa(p.price)}. ${summary}Lapoopyy Store, vêtements enfants à Cotonou.`,
     openGraph: cover ? { images: [{ url: photoUrl(cover) }] } : undefined,
   };
 }
@@ -87,8 +87,8 @@ async function ArticleView({ params }: Pick<PageProps<"/catalogue/[slug]">, "par
             {category && <p className="text-sm font-bold uppercase tracking-wide text-gris">{category.label}</p>}
             <h1 className="mt-2 font-titre text-4xl font-bold leading-tight text-encre sm:text-5xl">{p.name}</h1>
             <p className="mt-4 flex items-baseline gap-3 tabular-nums">
-              <span className="font-titre text-3xl font-bold text-encre">{formatFcfa(p.price)}</span>
-              {p.compare_at_price ? <span className="text-lg text-gris line-through">{formatFcfa(p.compare_at_price)}</span> : null}
+              <span className="font-titre text-3xl font-bold text-encre">{priceText(p)}</span>
+              {p.compare_at_price && !p.price_on_request ? <span className="text-lg text-gris line-through">{formatFcfa(p.compare_at_price)}</span> : null}
             </p>
 
             {p.description && <p className="mt-5 whitespace-pre-line text-lg leading-relaxed text-gris">{p.description}</p>}
@@ -114,7 +114,11 @@ async function ArticleView({ params }: Pick<PageProps<"/catalogue/[slug]">, "par
               slug={p.slug}
               variants={variants}
               viewer={viewer}
-              whatsapp={whatsappLink(shop.phone, pieceMessage(p.name, free.map((v) => v.label).join(", ") || null))}
+              onRequest={p.price_on_request}
+              whatsapp={whatsappLink(
+                shop.phone,
+                p.price_on_request ? priceRequestMessage(p.name) : pieceMessage(p.name, free.map((v) => v.label).join(", ") || null),
+              )}
               phone={shop.phone}
               phoneDisplay={shop.phoneDisplay}
             />
@@ -122,7 +126,10 @@ async function ArticleView({ params }: Pick<PageProps<"/catalogue/[slug]">, "par
 
             <ul className="mt-6 space-y-2.5 rounded-3xl bg-white p-5 text-sm text-encre ring-1 ring-ligne">
               {[
-                { icon: BadgeCheck, text: free.length === 1 && free[0].available === 1 ? "Pièce unique : un seul exemplaire" : "Article importé, en petite quantité" },
+                {
+                  icon: BadgeCheck,
+                  text: free.length === 1 && free[0].available === 1 && !p.price_on_request ? "Pièce unique : un seul exemplaire" : "Article importé, en petite quantité",
+                },
                 { icon: Truck, text: "Retrait en boutique, ou livraison par coursier partenaire (payée à la livraison)" },
                 { icon: Store, text: "Ni reprise ni remboursement : posez vos questions avant de payer" },
               ].map(({ icon: Icon, text }) => (

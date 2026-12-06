@@ -17,6 +17,7 @@ export const ORDER_ERRORS: Record<string, string> = {
   STATUT_INCOMPATIBLE: "Cette commande ne peut plus être payée ici.",
   VERROU_EXPIRE: "Le délai de paiement est dépassé.",
   CHEMIN_INVALIDE: "Fichier refusé.",
+  PRIX_SUR_DEMANDE: "Cet article se vend sur demande : écrivez-nous sur WhatsApp pour le prix.",
 };
 
 /** L'erreur de la base en français ; l'article en cause est cité quand la base le donne. */
@@ -24,7 +25,7 @@ export function orderErrorMessage(error: { message: string; details?: string | n
   const code = Object.keys(ORDER_ERRORS).find((k) => error.message.includes(k));
   if (!code) return "Une erreur est survenue. Réessayez dans un instant.";
   const text = ORDER_ERRORS[code];
-  if (error.details && (code === "PLUS_DISPONIBLE" || code === "BLOQUEE")) {
+  if (error.details && (code === "PLUS_DISPONIBLE" || code === "BLOQUEE" || code === "PRIX_SUR_DEMANDE")) {
     return `« ${error.details} » : ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
   }
   return text;

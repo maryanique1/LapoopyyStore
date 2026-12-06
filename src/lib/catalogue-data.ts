@@ -14,6 +14,10 @@ export type CatalogueProduct = {
   slug: string;
   price: number;
   compare_at_price: number | null;
+  /** « Contactez-nous » à la place du prix ; ni panier ni commande en ligne. */
+  price_on_request: boolean;
+  /** Mis en avant : en tête du catalogue. */
+  featured: boolean;
   audience: Audience;
   brand: string | null;
   description: string;
@@ -31,7 +35,7 @@ type Row = Omit<CatalogueProduct, "variants" | "images"> & {
 };
 
 const SELECT =
-  "id, name, slug, price, compare_at_price, audience, brand, description, hanger_image_path, product_variants(id, size, age_range, measurements, stock_qty, position), product_images(path, kind, position)";
+  "id, name, slug, price, compare_at_price, price_on_request, featured, audience, brand, description, hanger_image_path, product_variants(id, size, age_range, measurements, stock_qty, position), product_images(path, kind, position)";
 
 function toProduct({ product_variants, product_images, ...r }: Row): CatalogueProduct {
   return {
@@ -75,7 +79,11 @@ export async function getCatalogue(filters: { categorie?: CategorySlug | null; q
     .eq("status", "publiee");
   if (filters.categorie) query = query.eq("categories.slug", filters.categorie);
   const terms = searchTerms(filters.q ?? "");
-  const { data, error } = await query.order("created_at", { ascending: false }).limit(terms.length ? 1000 : (filters.limit ?? 600));
+  // Les articles mis en avant d'abord, puis les plus récents.
+  const { data, error } = await query
+    .order("featured", { ascending: false })
+    .order("created_at", { ascending: false })
+    .limit(terms.length ? 1000 : (filters.limit ?? 600));
   if (!data?.length && process.env.NODE_ENV === "development") {
     const demo = await getDemoProducts(filters);
     if (demo.length) {

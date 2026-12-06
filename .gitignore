@@ -46,3 +46,6 @@ next-env.d.ts
 
 # Images et vidéos sources (lourdes) : versions optimisées dans public/
 /medias-sources/
+
+# Supabase CLI
+supabase/.temp/

@@ -25,6 +25,8 @@ type Product = {
   audience: string;
   price: number;
   compare_at_price: number | null;
+  price_on_request: boolean;
+  featured: boolean;
   brand: string | null;
   description: string;
   hanger_image_path: string | null;
@@ -52,7 +54,7 @@ async function ArticleView({ params, searchParams }: Pick<PageProps<"/admin/piec
   const { data } = await supabase
     .from("products")
     .select(
-      "id, name, slug, audience, price, compare_at_price, brand, description, hanger_image_path, status, categories(slug), product_variants(id, reference, size, age_range, measurements, stock_qty, position), product_images(id, kind, path, position)",
+      "id, name, slug, audience, price, compare_at_price, price_on_request, featured, brand, description, hanger_image_path, status, categories(slug), product_variants(id, reference, size, age_range, measurements, stock_qty, position), product_images(id, kind, path, position)",
     )
     .eq("id", id)
     .maybeSingle();
@@ -69,7 +71,10 @@ async function ArticleView({ params, searchParams }: Pick<PageProps<"/admin/piec
 
   const checklist = [
     { ok: Boolean(category), text: category ? `Catégorie : ${category.label}` : "Une catégorie" },
-    { ok: p.price > 0, text: `Prix : ${p.price > 0 ? formatFcfa(p.price) : "à renseigner"}` },
+    {
+      ok: p.price > 0 || p.price_on_request,
+      text: `Prix : ${p.price_on_request ? "sur demande (« Contactez-nous »)" : p.price > 0 ? formatFcfa(p.price) : "à renseigner"}`,
+    },
     { ok: Boolean(p.description.trim()), text: "Une description" },
     { ok: stock > 0, text: stock > 0 ? `${stock} exemplaire${stock > 1 ? "s" : ""} en stock` : "Au moins un exemplaire en stock" },
     { ok: Boolean(p.hanger_image_path || details.length || frames.length), text: "Au moins une photo" },
