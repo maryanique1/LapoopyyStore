@@ -8,10 +8,10 @@ import type { CollectionKey, CollectionTheme } from "./collection-hero";
 
 type Counts = ReturnType<typeof counts>;
 
-/** Une rubrique des filtres, repliable (ouverte au départ). */
-function Section({ title, children }: { title: string; children: ReactNode }) {
+/** Une rubrique des filtres, fermée au départ : le client la déplie. Elle reste ouverte si un de ses filtres est choisi. */
+function Section({ title, active = false, children }: { title: string; active?: boolean; children: ReactNode }) {
   return (
-    <details open className="group border-t border-ligne px-4 py-3.5 first:border-t-0">
+    <details open={active} className="group border-t border-ligne px-4 py-3.5 first:border-t-0">
       <summary className="flex cursor-pointer list-none items-center justify-between font-titre text-[17px] font-bold text-marine [&::-webkit-details-marker]:hidden">
         {title}
         <ChevronDown className="size-4 transition group-open:rotate-180" aria-hidden />
@@ -83,7 +83,7 @@ export function FiltersPanel({
         {filters.tri !== "nouveautes" && <input type="hidden" name="tri" value={filters.tri} />}
 
         {ages.length > 0 && (
-          <Section title="Âge">
+          <Section title="Âge" active={filters.ages.length > 0}>
             {ages.map((b) => (
               <Check key={b.id} name="age" value={b.id} checked={filters.ages.includes(b.id)}>
                 {b.label} <span className="text-gris">({c.ages[b.id] ?? 0})</span>
@@ -93,7 +93,7 @@ export function FiltersPanel({
         )}
 
         {c.tailles.length > 0 && (
-          <Section title="Taille">
+          <Section title="Taille" active={filters.taille !== ""}>
             <select name="taille" defaultValue={filters.taille} aria-label="Taille" className={field}>
               <option value="">Toutes les tailles</option>
               {c.tailles.map((t) => (
@@ -105,7 +105,7 @@ export function FiltersPanel({
           </Section>
         )}
 
-        <Section title="Prix">
+        <Section title="Prix" active={filters.prixMin !== null || filters.prixMax !== null}>
           <div className="flex items-center gap-2">
             <input
               type="number"
@@ -136,7 +136,7 @@ export function FiltersPanel({
           <p className="mt-1.5 text-xs font-semibold text-gris">En FCFA</p>
         </Section>
 
-        <Section title="Disponibilité">
+        <Section title="Disponibilité" active={filters.dispo.length > 0}>
           <Check name="dispo" value="stock" checked={filters.dispo.includes("stock")}>
             En stock <span className="text-gris">({c.stock})</span>
           </Check>
