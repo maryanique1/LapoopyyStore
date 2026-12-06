@@ -18,6 +18,8 @@ if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 const HOST = "smtp.gmail.com";
 const PORT = 465;
 const SENDER_NAME = "Lapoopyy Store";
+/** E-mails par heure au plus : 20 × 24 = 480 par jour, sous la limite d'envoi d'un compte Gmail (500 par jour). */
+const PER_HOUR = 20;
 
 const email = (process.env.SHOP_EMAIL ?? "").trim().toLowerCase();
 const password = (process.env.SHOP_EMAIL_APP_PASSWORD ?? "").replace(/\s+/g, ""); // Google l'affiche en 4 groupes
@@ -144,6 +146,7 @@ const res = await fetch(api, {
     smtp_port: String(PORT),
     smtp_user: email,
     smtp_pass: password,
+    rate_limit_email_sent: PER_HOUR,
   }),
 });
 if (!res.ok) {
