@@ -5,10 +5,11 @@ import { PageSkeleton } from "@/components/dashboard/skeleton";
 import { FormMessage } from "@/components/forms";
 import { Card, EmptyState, PageHeader, Pill } from "@/components/dashboard/ui";
 import { requireSuperAdmin } from "@/lib/auth/session";
+import { getAdminCategories } from "@/lib/categories";
 import { formatPhone } from "@/lib/phone";
 import { createClient } from "@/lib/supabase/server";
 import { deleteDepositAccount, setDepositAccountActive } from "../actions";
-import { DepositAccountForm, SettingsForm } from "./settings-forms";
+import { CategoriesForm, DepositAccountForm, SettingsForm, type CategoryRow } from "./settings-forms";
 
 export const metadata: Metadata = { title: "Paramètres boutique" };
 
@@ -26,16 +27,23 @@ async function SettingsView({ searchParams }: Pick<PageProps<"/admin/parametres"
   await requireSuperAdmin("/admin/parametres");
   const failed = (await searchParams).erreur === "1";
   const supabase = await createClient();
-  const [settingsRes, accountsRes] = await Promise.all([
+  const [settingsRes, accountsRes, onlineRes, categories] = await Promise.all([
     supabase.from("settings").select("key, value"),
     supabase.from("deposit_accounts").select("id, operator, number, holder_name, is_active").order("position"),
+    supabase.from("products").select("category_id").eq("status", "publiee").is("deleted_at", null),
+    getAdminCategories(),
   ]);
   // Une lecture en échec afficherait des réglages vides ou « Aucun numéro de dépôt » : la page d'erreur propose de réessayer.
-  const readError = settingsRes.error ?? accountsRes.error;
+  const readError = settingsRes.error ?? accountsRes.error ?? onlineRes.error;
   if (readError) throw new Error(`Paramètres : ${readError.message}`);
   const settings = Object.fromEntries((settingsRes.data ?? []).map((r) => [r.key, r.value])) as Record<string, unknown>;
   const accounts = (accountsRes.data ?? []) as Account[];
   const whatsapp = typeof settings.whatsapp_number === "string" ? settings.whatsapp_number : "";
+  const online = new Map<string, number>();
+  for (const p of (onlineRes.data ?? []) as { category_id: string | null }[]) {
+    if (p.category_id) online.set(p.category_id, (online.get(p.category_id) ?? 0) + 1);
+  }
+  const categoryRows: CategoryRow[] = categories.map((c) => ({ ...c, online: online.get(c.id) ?? 0 }));
 
   return (
     <>
@@ -105,6 +113,14 @@ async function SettingsView({ searchParams }: Pick<PageProps<"/admin/parametres"
           <div className="mt-5">
             <DepositAccountForm />
           </div>
+        </Card>
+
+        <Card
+          className="xl:col-span-5"
+          title="Catégories"
+          subtitle="Leur nom, leur tranche d'âge et leur ordre dans les menus, sur l'accueil et dans les filtres du catalogue"
+        >
+          <CategoriesForm categories={categoryRows} />
         </Card>
       </div>
     </>

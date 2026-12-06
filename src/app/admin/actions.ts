@@ -6,6 +6,7 @@ import { logAdmin } from "@/lib/admin-log";
 import { GENERIC_ERROR } from "@/lib/auth/errors";
 import type { FormState } from "@/lib/auth/form-state";
 import { getCurrentUser, type CurrentUser } from "@/lib/auth/session";
+import { CATEGORIES_TAG } from "@/lib/categories";
 import { MOBILE_MONEY_OPERATORS } from "@/lib/format";
 import { UUID_RE } from "@/lib/order-errors";
 import { OPERATORS_TAG } from "@/lib/payment-operators";
@@ -187,6 +188,51 @@ export async function saveSettings(_prev: FormState, formData: FormData): Promis
   await logAdmin(actor, "parametres_modifies", "settings", "boutique", { whatsapp_number: whatsapp, payment_lock_minutes: minutes });
   refresh();
   return { success: "Paramètres enregistrés.", values: { ...values, whatsapp_number: whatsapp ?? "" } };
+}
+
+// --- Catégories ----------------------------------------------------------------------------------------
+
+/**
+ * Nom, tranche d'âge, ordre et visibilité des catégories. Le formulaire envoie les catégories dans leur nouvel ordre
+ * (`id` répété) ; la base vérifie tout de nouveau (save_categories) et inscrit les changements au journal.
+ */
+export async function saveCategories(_prev: FormState, formData: FormData): Promise<FormState> {
+  const actor = await superAdmin();
+  if (!actor) return { error: NOT_ALLOWED };
+
+  const ids = formData.getAll("id").filter((v): v is string => typeof v === "string" && UUID_RE.test(v));
+  if (ids.length === 0 || new Set(ids).size !== ids.length) return { error: GENERIC_ERROR };
+  const values: Record<string, string> = { order: ids.join(",") };
+  const fieldErrors: FormState["fieldErrors"] = {};
+  const rows = ids.map((id, i) => {
+    const name = text(formData, `name_${id}`).replace(/\s+/g, " ");
+    const ages = text(formData, `ages_${id}`).replace(/\s+/g, " ");
+    const visible = formData.get(`visible_${id}`) === "1";
+    Object.assign(values, { [`name_${id}`]: name, [`ages_${id}`]: ages, [`visible_${id}`]: visible ? "1" : "" });
+    if (name.length < 2 || name.length > 40) fieldErrors[`name_${id}`] = "Entre 2 et 40 caractères.";
+    if (ages.length > 30) fieldErrors[`ages_${id}`] = "30 caractères au plus.";
+    return { id, name, ages, position: i + 1, is_active: visible };
+  });
+  if (Object.keys(fieldErrors).length) return { fieldErrors, values };
+  if (!rows.some((r) => r.is_active)) return { error: "Gardez au moins une catégorie visible sur le site.", values };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("save_categories", { p_rows: rows });
+  if (error) {
+    const inUse = /CATEGORIE_EN_LIGNE:(.+)/.exec(error.message);
+    if (inUse)
+      return {
+        error: `« ${inUse[1]} » a des articles en ligne : retirez-les du site, ou changez leur catégorie, avant de la masquer.`,
+        values,
+      };
+    if (error.message.includes("CATEGORIES_TOUTES_MASQUEES")) return { error: "Gardez au moins une catégorie visible sur le site.", values };
+    if (error.message.includes("RESERVE_SUPER_ADMIN")) return { error: NOT_ALLOWED, values };
+    console.error("[catégories]", error.message);
+    return { error: GENERIC_ERROR, values };
+  }
+  // Menus, accueil et filtres relus ; la page des paramètres aussi.
+  updateTag(CATEGORIES_TAG);
+  return { success: "Catégories enregistrées." };
 }
 
 // --- Numéros de dépôt mobile money ---------------------------------------------------------------

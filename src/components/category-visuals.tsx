@@ -1,7 +1,7 @@
 import type { StaticImageData } from "next/image";
 import type { ComponentType, SVGProps } from "react";
 import { Baby, Shirt } from "lucide-react";
-import { CATEGORIES, type CategorySlug } from "@/lib/catalogue";
+import type { Category, CategorySlug } from "@/lib/catalogue";
 import bebes from "../../public/accueil/cat-bebes.webp";
 import chaussures from "../../public/accueil/cat-chaussures.webp";
 import filles from "../../public/accueil/cat-filles.webp";
@@ -33,12 +33,22 @@ export function SneakerIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
-export const CATEGORY_VISUALS: Record<CategorySlug, { image: StaticImageData; pill: string; icon: Icon; dot: string }> = {
+type Visual = { image: StaticImageData; pill: string; icon: Icon; dot: string };
+
+/** Habillage par adresse de catégorie : l'adresse ne change pas quand le super admin renomme une catégorie. */
+const CATEGORY_VISUALS: Record<CategorySlug, Visual> = {
   bebes: { image: bebes, pill: "bg-[#fdd74c]", icon: Baby, dot: "bg-jaune-vif" },
   filles: { image: filles, pill: "bg-[#fc5dae]", icon: DressIcon, dot: "bg-rose-vif" },
   garcons: { image: garcons, pill: "bg-[#3baafc]", icon: Shirt, dot: "bg-ciel-vif" },
   "chaussures-accessoires": { image: chaussures, pill: "bg-[#6ec831]", icon: SneakerIcon, dot: "bg-vert-vif" },
 };
 
-/** Les catégories avec leur habillage, dans l'ordre du site. */
-export const CATEGORY_ITEMS = CATEGORIES.map((c) => ({ ...c, ...CATEGORY_VISUALS[c.slug] }));
+/** Une catégorie ajoutée dans la base sans habillage prévu : photo des accessoires, couleurs jaunes. */
+const DEFAULT_VISUAL: Visual = { image: chaussures, pill: "bg-[#fdd74c]", icon: Shirt, dot: "bg-jaune-vif" };
+
+export type CategoryItem = Category & Visual;
+
+/** Les catégories (lues dans la base, dans l'ordre du site) avec leur habillage. */
+export function withVisuals(categories: Category[]): CategoryItem[] {
+  return categories.map((c) => ({ ...c, ...(CATEGORY_VISUALS[c.slug as CategorySlug] ?? DEFAULT_VISUAL) }));
+}

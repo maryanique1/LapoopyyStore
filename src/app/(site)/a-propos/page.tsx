@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { Heart, ShoppingBag } from "lucide-react";
-import { CATEGORY_ITEMS } from "@/components/category-visuals";
+import { withVisuals } from "@/components/category-visuals";
 import { CategoryTile } from "@/components/home/sections";
 import { LapoopyyWordmark } from "@/components/lapoopyy-wordmark";
 import { ScreenHero } from "@/components/screen-hero";
+import { getCategories } from "@/lib/categories";
 import facade from "../../../../public/boutique/facade-jour.webp";
 import hero from "../../../../public/accueil/hero-a-propos.webp";
 
@@ -84,8 +85,9 @@ function Story() {
 
 // --- Notre catalogue -------------------------------------------------------------------------------------
 
-function Catalogue() {
-  const univers = CATEGORY_ITEMS.filter((c) => c.slug !== "chaussures-accessoires");
+/** Les univers de vêtements : les catégories visibles, sans les chaussures et accessoires. */
+async function Catalogue() {
+  const univers = withVisuals(await getCategories()).filter((c) => c.slug !== "chaussures-accessoires");
   return (
     <section aria-labelledby="titre-catalogue" className="bg-white px-4 pt-16 sm:px-8 sm:pt-20">
       <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-8 lg:grid-cols-[17rem_1fr] lg:gap-10">
@@ -93,7 +95,7 @@ function Catalogue() {
           <h2 id="titre-catalogue" className="font-titre text-4xl font-bold leading-tight text-marine">
             Notre <span className="text-rose-vif">catalogue</span>
           </h2>
-          <p className="mt-4 text-lg leading-relaxed text-encre/85">Découvrez un large choix d&apos;articles regroupés en 3 univers :</p>
+          <p className="mt-4 text-lg leading-relaxed text-encre/85">Découvrez un large choix d&apos;articles regroupés en {univers.length} univers :</p>
         </div>
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5">
           {univers.map((c) => (

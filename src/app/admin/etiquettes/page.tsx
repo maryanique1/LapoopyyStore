@@ -6,7 +6,7 @@ import { ArrowLeft, QrCode as QrIcon } from "lucide-react";
 import { PageSkeleton } from "@/components/dashboard/skeleton";
 import { Card, EmptyState, PageHeader } from "@/components/dashboard/ui";
 import { requireAdmin } from "@/lib/auth/session";
-import { CATEGORIES, findCategory } from "@/lib/catalogue";
+import { getAdminCategories } from "@/lib/categories";
 import { formatFcfa } from "@/lib/format";
 import { UUID_RE } from "@/lib/order-errors";
 import { createClient } from "@/lib/supabase/server";
@@ -48,7 +48,8 @@ async function LabelsView({ searchParams }: Pick<PageProps<"/admin/etiquettes">,
   const params = await searchParams;
   const str = (k: string) => (typeof params[k] === "string" ? (params[k] as string).trim() : "");
   const article = UUID_RE.test(str("article")) ? str("article") : null;
-  const category = findCategory(str("categorie"));
+  const categories = await getAdminCategories();
+  const category = categories.find((c) => c.slug === str("categorie")) ?? null;
   const from = /^\d{1,5}$/.test(str("de")) ? Number(str("de")) : null;
   const to = /^\d{1,5}$/.test(str("a")) ? Number(str("a")) : null;
   const onePerSize = str("copies") === "1";
@@ -100,7 +101,7 @@ async function LabelsView({ searchParams }: Pick<PageProps<"/admin/etiquettes">,
                 Catégorie
                 <select name="categorie" defaultValue={category?.slug ?? ""} className={`${field} mt-1`}>
                   <option value="">Toutes</option>
-                  {CATEGORIES.map((c) => (
+                  {categories.map((c) => (
                     <option key={c.slug} value={c.slug}>
                       {c.label}
                     </option>

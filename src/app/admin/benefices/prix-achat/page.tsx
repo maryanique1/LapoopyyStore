@@ -6,7 +6,8 @@ import { ArrowLeft, Tags } from "lucide-react";
 import { PageSkeleton } from "@/components/dashboard/skeleton";
 import { Card, EmptyState, PageHeader } from "@/components/dashboard/ui";
 import { requireSuperAdmin } from "@/lib/auth/session";
-import { CATEGORIES, findCategory, photoMiniUrl } from "@/lib/catalogue";
+import { photoMiniUrl } from "@/lib/catalogue";
+import { getAdminCategories } from "@/lib/categories";
 import { coverPath } from "@/lib/catalogue-data";
 import { createClient } from "@/lib/supabase/server";
 import { CostsTableForm, type CostRow } from "../forms";
@@ -39,7 +40,8 @@ async function CostsView({ searchParams }: Pick<PageProps<"/admin/benefices/prix
   await requireSuperAdmin("/admin/benefices/prix-achat");
   const params = await searchParams;
   const str = (k: string) => (typeof params[k] === "string" ? (params[k] as string).trim() : "");
-  const category = findCategory(str("categorie"));
+  const categories = await getAdminCategories();
+  const category = categories.find((c) => c.slug === str("categorie")) ?? null;
   const all = str("tous") === "1";
   const soldOnly = str("vendus") === "1";
   const from = /^\d{1,5}$/.test(str("de")) ? Number(str("de")) : null;
@@ -106,7 +108,7 @@ async function CostsView({ searchParams }: Pick<PageProps<"/admin/benefices/prix
             Catégorie
             <select name="categorie" defaultValue={category?.slug ?? ""} className={`${field} mt-1`}>
               <option value="">Toutes</option>
-              {CATEGORIES.map((c) => (
+              {categories.map((c) => (
                 <option key={c.slug} value={c.slug}>
                   {c.label}
                 </option>

@@ -10,10 +10,11 @@ import {
   User,
   Wallet,
 } from "lucide-react";
-import { CATEGORY_ITEMS } from "@/components/category-visuals";
+import { withVisuals, type CategoryItem } from "@/components/category-visuals";
 import { ProductCard } from "@/components/catalogue/product-card";
 import { getCurrentUser, isAdminRole } from "@/lib/auth/session";
 import { getCatalogue, stockOf } from "@/lib/catalogue-data";
+import { getCategories } from "@/lib/categories";
 import telephone from "../../../public/accueil/cta-telephone.webp";
 import { HowToOrderFilm } from "./how-to-order-film";
 import { BodyOnHanger, DressOnHanger, Shoes, TeeOnHanger } from "./illustrations";
@@ -33,8 +34,9 @@ function SectionTitle({ children, id }: { children: ReactNode; id: string }) {
 
 // --- Catégories ------------------------------------------------------------------------------------------
 
-/** « Découvrez nos catégories » : quatre tuiles pastel, chacune ouvre le catalogue filtré. */
-export function CategoryTiles() {
+/** « Découvrez nos catégories » : une tuile pastel par catégorie visible, chacune ouvre le catalogue filtré. */
+export async function CategoryTiles() {
+  const categories = withVisuals(await getCategories());
   return (
     <section aria-labelledby="titre-categories" className="bg-white px-4 pb-12 pt-12 sm:px-8 sm:pb-14 sm:pt-14">
       <div className="mx-auto max-w-6xl">
@@ -42,7 +44,7 @@ export function CategoryTiles() {
           Découvrez <span className="text-rose-vif">nos catégories</span>
         </SectionTitle>
         <ul className="mt-8 grid grid-cols-2 gap-3 sm:mt-10 sm:gap-5 lg:grid-cols-4">
-          {CATEGORY_ITEMS.map((c) => (
+          {categories.map((c) => (
             <li key={c.slug}>
               <CategoryTile category={c} />
             </li>
@@ -54,7 +56,7 @@ export function CategoryTiles() {
 }
 
 /** Tuile d'une catégorie : photo sur fond pastel, pastille colorée (nom, âges) ; ouvre le catalogue filtré. */
-export function CategoryTile({ category: { slug, label, ages, image, pill, icon: Icon } }: { category: (typeof CATEGORY_ITEMS)[number] }) {
+export function CategoryTile({ category: { slug, label, ages, image, pill, icon: Icon } }: { category: CategoryItem }) {
   return (
     <Link
       href={`/catalogue?categorie=${slug}`}

@@ -5,6 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import { PageSkeleton } from "@/components/dashboard/skeleton";
 import { Card, PageHeader } from "@/components/dashboard/ui";
 import { requireAdmin } from "@/lib/auth/session";
+import { getAdminCategories } from "@/lib/categories";
 import { ProductForm } from "../_components/product-form";
 
 export const metadata: Metadata = { title: "Nouvel article" };
@@ -19,6 +20,7 @@ export default function NewArticlePage() {
 
 async function NewArticle() {
   await requireAdmin("/admin/pieces/nouvelle");
+  const categories = await getAdminCategories();
 
   return (
     <>
@@ -29,7 +31,7 @@ async function NewArticle() {
       <PageHeader title="Nouvel article" subtitle="Étape 1 sur 2 : les informations et les exemplaires. Étape 2 : les photos, puis la mise en ligne." />
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2" title="Informations">
-          <ProductForm />
+          <ProductForm categories={categories} />
         </Card>
         <Card title="Bon à savoir">
           <ul className="space-y-3 text-sm text-gris">

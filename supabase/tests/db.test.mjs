@@ -718,6 +718,51 @@ await as(ids.superAdmin, async () => {
   check("publication : un brouillon peut tout perdre", (await one("select count(*)::int n from public.product_images where product_id = $1", [pub.p])).n === 0);
 });
 
+// --- Catégories : réglées par le super admin seul (Paramètres boutique) ------------------------------------------
+const cats = await all("select id, slug, name, ages, position, is_active from public.categories order by position");
+check("catégories : tranche d'âge reprise", cats.find((c) => c.slug === "bebes")?.ages === "0 – 2 ans", JSON.stringify(cats));
+const catRows = (change = {}) =>
+  JSON.stringify(cats.map((c) => ({ id: c.id, name: c.name, ages: c.ages, position: c.position, is_active: c.is_active, ...(change[c.slug] ?? {}) })));
+await as(ids.admin, async () => {
+  await expectError("catégories : un admin ne modifie pas la table", "permission denied", () =>
+    db.query("update public.categories set name = 'X' where slug = 'bebes'"),
+  );
+  await expectError("catégories : un admin n'utilise pas save_categories", "RESERVE_SUPER_ADMIN", () =>
+    db.query("select public.save_categories($1::jsonb)", [catRows()]),
+  );
+});
+await as("anon", () =>
+  expectError("catégories : un visiteur n'utilise pas save_categories", "permission denied", () =>
+    db.query("select public.save_categories($1::jsonb)", [catRows()]),
+  ),
+);
+await as(ids.superAdmin, async () => {
+  const n = (await one("select public.save_categories($1::jsonb) as n", [catRows({ filles: { name: "  Fillettes ", position: 1 }, bebes: { position: 2 } })])).n;
+  const after = await all("select slug, name, position from public.categories order by position, slug");
+  check("catégories : renommée et rangée", n === 2 && after[0].slug === "filles" && after[0].name === "Fillettes" && after[1].slug === "bebes", JSON.stringify({ n, after }));
+  const log = await one("select data from public.admin_logs where action = 'categories_modifiees' order by created_at desc limit 1");
+  check("catégories : journal lisible", String(log?.data?.categories ?? "").includes("Filles → Fillettes (2 – 12 ans), ordre 1, visible"), JSON.stringify(log));
+  const same = catRows({ filles: { name: "Fillettes", position: 1 }, bebes: { position: 2 } });
+  check("catégories : rien de changé, rien d'écrit", (await one("select public.save_categories($1::jsonb) as n", [same])).n === 0);
+  await expectError("catégories : nom vide refusé", "CATEGORIES_INVALIDES", () => db.query("select public.save_categories($1::jsonb)", [catRows({ garcons: { name: " " } })]));
+  await expectError("catégories : une catégorie avec des articles en ligne reste visible", "CATEGORIE_EN_LIGNE", () =>
+    db.query("select public.save_categories($1::jsonb)", [catRows({ filles: { is_active: false } })]),
+  );
+  const bebes = cats.find((c) => c.slug === "bebes");
+  const online = (await one("select count(*)::int n from public.products where category_id = $1 and status = 'publiee'", [bebes.id])).n;
+  check("catégories : aucun article en ligne chez les bébés (préalable du test)", online === 0, String(online));
+  await db.query("select public.save_categories($1::jsonb)", [catRows({ bebes: { is_active: false } })]);
+});
+await as("anon", async () => {
+  const seen = (await all("select slug from public.categories")).map((c) => c.slug);
+  check("catégories : une catégorie masquée n'est plus lue par les visiteurs", !seen.includes("bebes") && seen.includes("filles"), seen.join());
+});
+await as(ids.superAdmin, () => db.query("select public.save_categories($1::jsonb)", [catRows()]));
+check(
+  "catégories : remises comme avant",
+  (await all("select name, is_active from public.categories where slug in ('bebes', 'filles') order by slug")).every((c) => c.is_active && c.name !== "Fillettes"),
+);
+
 // --- Bilan ---------------------------------------------------------------------------
 console.log(`\n${passed} vérifications réussies, ${failures.length} échec(s).`);
 for (const f of failures) console.log("  ÉCHEC :", f);

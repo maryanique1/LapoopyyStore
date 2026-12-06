@@ -3,15 +3,15 @@ import Form from "next/form";
 import Link from "next/link";
 import { Suspense } from "react";
 import { MapPin, MessageCircle, SearchX } from "lucide-react";
-import { COLLECTIONS, CollectionHero, type CollectionKey } from "@/components/catalogue/collection-hero";
+import { CollectionHero, collectionTheme } from "@/components/catalogue/collection-hero";
 import { FiltersPanel } from "@/components/catalogue/filters-panel";
 import { FiltersToggle } from "@/components/catalogue/filters-toggle";
 import { ProductCard } from "@/components/catalogue/product-card";
 import { SortSelect } from "@/components/catalogue/sort-select";
 import { BodyOnHanger, DressOnHanger, Shoes, TeeOnHanger } from "@/components/home/illustrations";
 import { AccountBanner } from "@/components/home/sections";
-import { findCategory } from "@/lib/catalogue";
 import { getCatalogue } from "@/lib/catalogue-data";
+import { findSiteCategory, getCategories } from "@/lib/categories";
 import { applyFilters, catalogueHref, counts, PER_PAGE, readFilters, SORTS } from "@/lib/catalogue-filters";
 import { whatsappLink } from "@/lib/format";
 import { getShopInfo } from "@/lib/shop";
@@ -23,9 +23,9 @@ function first(v: string | string[] | undefined) {
 }
 
 export async function generateMetadata({ searchParams }: PageProps<"/catalogue">): Promise<Metadata> {
-  const category = findCategory(first((await searchParams).categorie));
+  const category = await findSiteCategory(first((await searchParams).categorie));
   return {
-    title: category ? COLLECTIONS[category.slug].title : "Nos produits",
+    title: collectionTheme(category).title,
     description:
       "Les vêtements, chaussures et accessoires pour enfants de 0 à 12 ans de Lapoopyy Store : articles importés, pièces uniques, à Cotonou.",
   };
@@ -48,9 +48,10 @@ function Hidden({ params, skip }: { params: Params; skip: string[] }) {
 
 async function Catalogue({ searchParams }: Pick<PageProps<"/catalogue">, "searchParams">) {
   const params = await searchParams;
-  const category = findCategory(first(params.categorie));
-  const key: CollectionKey = category?.slug ?? "tous";
-  const theme = COLLECTIONS[key];
+  const categories = await getCategories();
+  const category = categories.find((c) => c.slug === first(params.categorie)) ?? null;
+  const key = category?.slug ?? "tous";
+  const theme = collectionTheme(category);
   const q = first(params.q).replace(/\s+/g, " ").trim().slice(0, 60);
   const buckets = theme.ages ?? [];
 
@@ -99,7 +100,7 @@ async function Catalogue({ searchParams }: Pick<PageProps<"/catalogue">, "search
             <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[15rem_1fr] lg:gap-8">
               <aside aria-label="Filtres" className="lg:sticky lg:top-24 lg:self-start">
                 <FiltersToggle active={active}>
-                  <FiltersPanel current={key} theme={theme} filters={filters} counts={counts(products, buckets)} q={q} />
+                  <FiltersPanel categories={categories} current={key} theme={theme} filters={filters} counts={counts(products, buckets)} q={q} />
                 </FiltersToggle>
               </aside>
 

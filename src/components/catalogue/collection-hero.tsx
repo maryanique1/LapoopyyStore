@@ -1,7 +1,7 @@
 import type { StaticImageData } from "next/image";
 import Link from "next/link";
 import { Crown } from "lucide-react";
-import type { CategorySlug } from "@/lib/catalogue";
+import type { Category, CategorySlug } from "@/lib/catalogue";
 import { AGE_BUCKETS, type AgeBucket } from "@/lib/catalogue-filters";
 import { ScreenHero } from "@/components/screen-hero";
 import bebes from "../../../public/accueil/hero-bebes.webp";
@@ -40,7 +40,7 @@ export type CollectionTheme = {
   ages: AgeBucket[] | null;
 };
 
-export const COLLECTIONS: Record<CollectionKey, CollectionTheme> = {
+const COLLECTIONS: Record<CollectionKey, CollectionTheme> = {
   tous: {
     title: "Nos produits",
     hero: {
@@ -140,6 +140,31 @@ export const COLLECTIONS: Record<CollectionKey, CollectionTheme> = {
     ages: null,
   },
 };
+
+/**
+ * L'habillage d'une page du catalogue : celui de la catégorie (par son adresse), avec son nom et sa tranche d'âge
+ * tels que réglés dans « Paramètres boutique » ; « Nos produits » sans catégorie. Une catégorie sans habillage prévu
+ * prend celui de « Nos produits », à son nom.
+ */
+export function collectionTheme(category: Category | null): CollectionTheme {
+  if (!category) return COLLECTIONS.tous;
+  // « 0 – 2 ans » → « Bébés — 0 à 2 ans ».
+  const title = category.ages ? `${category.label} — ${category.ages.replace(/\s*[–-]\s*/, " à ")}` : category.label;
+  const own = COLLECTIONS[category.slug as CategorySlug] as CollectionTheme | undefined;
+  if (own) return { ...own, title, hero: own.hero && { ...own.hero, name: category.label } };
+  const base = COLLECTIONS.tous;
+  return {
+    ...base,
+    title,
+    hero: base.hero && {
+      ...base.hero,
+      lead: "Collection",
+      name: category.label,
+      text: category.ages ? `Nos articles pour les ${category.ages}.` : `Tous nos articles : ${category.label}.`,
+      ctaLabel: undefined,
+    },
+  };
+}
 
 /** Bandeau d'une collection, à la hauteur de l'écran : l'enfant à droite, le texte sur le fond uni à gauche. */
 export function CollectionHero({ hero: h }: { hero: NonNullable<CollectionTheme["hero"]> }) {

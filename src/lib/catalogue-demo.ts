@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { cache } from "react";
 import { z } from "zod";
-import { CATEGORIES, findCategory, type CategorySlug } from "@/lib/catalogue";
+import { CATEGORIES, findCategory } from "@/lib/catalogue";
 import { matchesSearch, searchTerms } from "@/lib/catalogue-search";
 import type { CatalogueProduct } from "@/lib/catalogue-data";
 
@@ -32,7 +32,7 @@ export async function getDemoProducts({
   categorie,
   q,
   limit,
-}: { categorie?: CategorySlug | null; q?: string; limit?: number } = {}): Promise<CatalogueProduct[]> {
+}: { categorie?: string | null; q?: string; limit?: number } = {}): Promise<CatalogueProduct[]> {
   const terms = searchTerms(q ?? "");
   const articles = (await readManifest()).filter((article) =>
     (!categorie || article.category === categorie) &&

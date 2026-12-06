@@ -6,7 +6,7 @@ import { logAdmin } from "@/lib/admin-log";
 import { GENERIC_ERROR } from "@/lib/auth/errors";
 import type { FormState } from "@/lib/auth/form-state";
 import { getCurrentUser, isAdminRole, type CurrentUser } from "@/lib/auth/session";
-import { AUDIENCES, PRODUCTS_BUCKET, findCategory, miniPath, randomCode, slugify, type ProductStatus } from "@/lib/catalogue";
+import { AUDIENCES, PRODUCTS_BUCKET, miniPath, randomCode, slugify, type ProductStatus } from "@/lib/catalogue";
 import { UUID_RE } from "@/lib/order-errors";
 import { publicationKeepMessage, publicationMissingMessage } from "@/lib/publication";
 import { CATALOGUE_TAG } from "@/lib/catalogue-data";
@@ -15,7 +15,7 @@ import { createClient } from "@/lib/supabase/server";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
-/** Identifiant en base d'une catégorie du site (par son adresse). */
+/** Identifiant en base d'une catégorie (par son adresse), masquée comprise ; null si elle n'existe pas. */
 async function categoryId(supabase: Supabase, slug: string) {
   const { data } = await supabase.from("categories").select("id").eq("slug", slug).maybeSingle();
   return (data?.id as string | undefined) ?? null;
@@ -28,6 +28,7 @@ const NOT_ALLOWED = "Action réservée à l'équipe de la boutique.";
 const NOT_FOUND = "Article introuvable : il a peut-être été supprimé. Rechargez la page.";
 const VARIANT_NOT_FOUND = "Exemplaire introuvable : il a peut-être été supprimé. Rechargez la page.";
 const SUPER_ADMIN_ONLY = "Seul le super admin peut supprimer.";
+const CHOOSE_CATEGORY = "Choisissez la catégorie de l'article.";
 
 /** Le catalogue public est en cache : chaque modification le rafraîchit (et réaffiche la page, comme refresh). */
 function catalogueChanged() {
@@ -82,7 +83,7 @@ function readProduct(formData: FormData): { fields?: ProductFields; fieldErrors:
   const fieldErrors: Record<string, string> = {};
   if (values.name.length < 2) fieldErrors.name = "Donnez un nom à l'article.";
   else if (values.name.length > 120) fieldErrors.name = "Nom trop long (120 caractères au plus).";
-  if (!findCategory(values.category)) fieldErrors.category = "Choisissez la catégorie de l'article.";
+  if (!/^[a-z0-9-]{1,60}$/.test(values.category)) fieldErrors.category = CHOOSE_CATEGORY;
   if (!AUDIENCES.some((a) => a.value === values.audience)) fieldErrors.audience = "Choisissez fille, garçon ou mixte.";
   // Prix sur demande : pas de prix (0 en base) ni d'ancien prix.
   const price = onRequest ? 0 : amount(values.price);
@@ -150,7 +151,7 @@ export async function createProduct(_prev: FormState, formData: FormData): Promi
   const supabase = await createClient();
   const { category, ...data0 } = fields;
   const category_id = await categoryId(supabase, category);
-  if (!category_id) return { error: GENERIC_ERROR, values };
+  if (!category_id) return { fieldErrors: { category: CHOOSE_CATEGORY }, values };
   let productId = "";
   for (let attempt = 0; attempt < 3 && !productId; attempt++) {
     const slug = `${slugify(fields.name) || "article"}-${randomCode(4).toLowerCase()}`;
@@ -192,7 +193,7 @@ export async function updateProduct(_prev: FormState, formData: FormData): Promi
   const supabase = await createClient();
   const { category, ...changes } = fields;
   const category_id = await categoryId(supabase, category);
-  if (!category_id) return { error: GENERIC_ERROR, values };
+  if (!category_id) return { fieldErrors: { category: CHOOSE_CATEGORY }, values };
   const { data: saved, error } = await supabase.from("products").update({ ...changes, category_id }).eq("id", id).select("id").maybeSingle();
   if (error || !saved) {
     const kept = error ? publicationKeepMessage(error.message) : null;

@@ -8,9 +8,10 @@ import { ProductCard } from "@/components/catalogue/product-card";
 import { PurchasePanel } from "@/components/catalogue/purchase-panel";
 import { SizeGuide } from "@/components/catalogue/size-guide";
 import { getCurrentUser, isAdminRole } from "@/lib/auth/session";
-import { AUDIENCE_LABEL, findCategory, photoMiniUrl, photoUrl, pieceMessage, priceRequestMessage, priceText } from "@/lib/catalogue";
+import { AUDIENCE_LABEL, photoMiniUrl, photoUrl, pieceMessage, priceRequestMessage, priceText } from "@/lib/catalogue";
 import { sizeHint } from "@/lib/size-guide";
 import { getAvailability, getPiece, getRelated, type CatalogueProduct } from "@/lib/catalogue-data";
+import { findSiteCategory } from "@/lib/categories";
 import { formatFcfa, whatsappLink } from "@/lib/format";
 import { getShopInfo } from "@/lib/shop";
 
@@ -62,7 +63,7 @@ async function ArticleView({ params }: Pick<PageProps<"/catalogue/[slug]">, "par
   });
   const free = variants.filter((v) => v.available > 0);
   const viewer = !user ? "visiteur" : isAdminRole(user.role) ? "equipe" : "client";
-  const category = findCategory(p.category);
+  const category = await findSiteCategory(p.category);
   // Guide des tailles : pour les vêtements (pas pour les chaussures et accessoires).
   const guide = category && category.slug !== "chaussures-accessoires" ? <SizeGuide bebe={category.slug === "bebes"} /> : null;
 

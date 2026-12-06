@@ -19,9 +19,13 @@ export const AUDIENCES: { value: Audience; label: string }[] = [
 ];
 export const AUDIENCE_LABEL: Record<string, string> = Object.fromEntries(AUDIENCES.map((a) => [a.value, a.label]));
 
+/** Une catégorie du site : son adresse (?categorie=…), son nom, sa tranche d'âge. */
+export type Category = { slug: string; label: string; ages: string | null };
+
 /**
- * Les quatre catégories du site : tuiles de l'accueil, filtres du catalogue, choix dans le back-office.
- * La base garde les mêmes lignes (table `categories`), retrouvées par leur adresse (`slug`).
+ * Les quatre catégories d'origine. Le site lit les catégories dans la base (`getCategories`, réglées dans
+ * « Paramètres boutique ») ; cette liste ne sert que si la base ne répond pas, et aux articles de démonstration.
+ * Leur adresse (`slug`) relie chaque catégorie à ses photos et à ses couleurs.
  */
 export const CATEGORIES = [
   { slug: "bebes", label: "Bébés", ages: "0 – 2 ans" },

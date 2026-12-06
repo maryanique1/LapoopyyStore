@@ -2,11 +2,12 @@ import Form from "next/form";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Phone, Search, ShoppingCart, User } from "lucide-react";
-import { CATEGORY_ITEMS } from "@/components/category-visuals";
+import { withVisuals } from "@/components/category-visuals";
 import { StoreWordmark } from "@/components/lapoopyy-wordmark";
 import { hasKnownAccount } from "@/lib/auth/known-account";
 import { getCurrentUser, isAdminRole } from "@/lib/auth/session";
 import { cartAlertLabel, getCartSummary } from "@/lib/cart-summary";
+import { getCategories } from "@/lib/categories";
 import { getShopInfo } from "@/lib/shop";
 import { MobileMenu } from "./mobile-menu";
 import { SiteNavLinks, type MenuCategory } from "./site-nav-links";
@@ -18,17 +19,17 @@ export const SITE_LINKS = [
   { href: "/contact", label: "Contact" },
 ];
 
-/** Catégories des menus, sans les icônes (elles ne passent pas au navigateur). */
-const MENU_CATEGORIES: MenuCategory[] = CATEGORY_ITEMS.map(({ slug, label, ages, image }) => ({ slug, label, ages, image }));
-
 const iconButton =
   "relative grid size-11 shrink-0 place-items-center rounded-full text-marine transition hover:bg-jaune-pale focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ciel/30";
 
 /**
  * Barre du site (maquette) : le nom de la boutique, Accueil, Nos produits (menu des catégories), À propos, Contact,
  * la recherche, le compte et le panier. Le compte et le panier se chargent à part, sans bloquer la barre.
+ * Les catégories viennent de la base (en cache) : leur nom et leur ordre se règlent dans « Paramètres boutique ».
  */
-export function SiteHeader() {
+export async function SiteHeader() {
+  // Sans les icônes : elles ne passent pas au navigateur.
+  const categories: MenuCategory[] = withVisuals(await getCategories()).map(({ slug, label, ages, image }) => ({ slug, label, ages, image }));
   return (
     <header className="sticky inset-x-0 top-0 z-40 border-b border-ligne/70 bg-white/95 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-4 sm:h-18 sm:px-8">
@@ -37,7 +38,7 @@ export function SiteHeader() {
         </Link>
 
         <nav aria-label="Navigation principale" className="ml-3 hidden items-center text-sm md:flex lg:ml-5">
-          <SiteNavLinks links={SITE_LINKS} categories={MENU_CATEGORIES} />
+          <SiteNavLinks links={SITE_LINKS} categories={categories} />
         </nav>
 
         {/* Sur grand écran, la recherche prend toute la place entre les liens et les icônes : pas de vide au milieu. */}
@@ -66,7 +67,7 @@ export function SiteHeader() {
           </Suspense>
           <MobileMenu
             links={SITE_LINKS}
-            categories={MENU_CATEGORIES}
+            categories={categories}
             search={<SearchBox />}
             phone={
               <Suspense fallback={null}>

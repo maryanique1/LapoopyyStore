@@ -4,7 +4,8 @@ import { useActionState, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Field, FormMessage, SubmitButton, TextAreaField } from "@/components/forms";
 import { initialFormState } from "@/lib/auth/form-state";
-import { AUDIENCES, CATEGORIES } from "@/lib/catalogue";
+import { AUDIENCES } from "@/lib/catalogue";
+import type { AdminCategory } from "@/lib/categories";
 import { createProduct, updateProduct } from "../actions";
 import { SIZE_LIST_ID, SizeDatalist } from "@/components/catalogue/size-datalist";
 
@@ -25,12 +26,14 @@ export type ProductInitial = {
 type Props = {
   /** Absent : création (avec les exemplaires) ; présent : modification des informations. */
   product?: ProductInitial;
+  /** Les catégories de la base, masquées comprises (« Paramètres boutique »). */
+  categories: AdminCategory[];
 };
 
 const small = "w-full rounded-xl border border-ligne bg-white px-3 py-2.5 text-[15px] text-encre outline-none placeholder:text-gris/60 focus:border-ciel focus:ring-4 focus:ring-ciel/20";
 
 /** Informations d'un article : nom, description, catégorie, public, marque, prix (+ exemplaires à la création). */
-export function ProductForm({ product }: Props) {
+export function ProductForm({ product, categories }: Props) {
   const [state, action] = useActionState(product ? updateProduct : createProduct, initialFormState);
   const v = state.values;
   const e = state.fieldErrors ?? {};
@@ -61,12 +64,13 @@ export function ProductForm({ product }: Props) {
         <legend className="mb-1.5 block text-sm font-bold text-encre">Catégorie</legend>
         <p className="-mt-0.5 mb-2 text-sm text-gris">La tuile de l&apos;accueil et le filtre du catalogue où l&apos;article apparaît.</p>
         <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-          {CATEGORIES.map((c) => (
+          {categories.map((c) => (
             <label key={c.slug} className="cursor-pointer">
               <input type="radio" name="category" value={c.slug} defaultChecked={val("category") === c.slug} className="peer sr-only" />
               <span className="flex h-full flex-col justify-center rounded-xl border border-ligne bg-white px-3 py-2.5 text-center font-bold leading-tight text-gris transition peer-checked:border-rose-vif peer-checked:bg-rose-pale peer-checked:text-rose-fonce peer-focus-visible:ring-4 peer-focus-visible:ring-ciel/20">
                 {c.label}
                 {c.ages && <span className="mt-0.5 block text-xs font-semibold opacity-80">{c.ages}</span>}
+                {!c.visible && <span className="mt-0.5 block text-xs font-semibold opacity-80">masquée sur le site</span>}
               </span>
             </label>
           ))}

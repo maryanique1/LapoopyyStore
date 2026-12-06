@@ -20,6 +20,7 @@ const ACTION: Record<string, { label: string; tone: Tone }> = {
   admin_desactive: { label: "Admin désactivé", tone: "rose" },
   admin_reactive: { label: "Admin réactivé", tone: "vert" },
   parametres_modifies: { label: "Paramètres modifiés", tone: "jaune" },
+  categories_modifiees: { label: "Catégories modifiées", tone: "jaune" },
   numero_depot_ajoute: { label: "Numéro de dépôt ajouté", tone: "vert" },
   numero_depot_active: { label: "Numéro de dépôt activé", tone: "vert" },
   numero_depot_desactive: { label: "Numéro de dépôt masqué", tone: "neutre" },

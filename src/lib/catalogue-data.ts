@@ -1,6 +1,7 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
-import { AUDIENCE_LABEL, findCategory, type Audience, type CategorySlug } from "@/lib/catalogue";
+import { AUDIENCE_LABEL, type Audience, type CategorySlug } from "@/lib/catalogue";
+import { getCategories } from "@/lib/categories";
 import { getDemoProducts } from "@/lib/catalogue-demo";
 import { matchesSearch, nameScore, searchTerms } from "@/lib/catalogue-search";
 import { isSupabaseConfigured } from "@/lib/env";
@@ -57,12 +58,12 @@ export function stockOf(p: Pick<CatalogueProduct, "variants">) {
 }
 
 /** Les textes d'un article où chercher : nom, marque, description, catégorie, fille ou garçon, tailles et âges. */
-function searchFields(p: CatalogueProduct, category: string | null | undefined) {
+function searchFields(p: CatalogueProduct, categoryLabel: string | undefined) {
   return [
     p.name,
     p.brand,
     p.description,
-    findCategory(category)?.label,
+    categoryLabel,
     AUDIENCE_LABEL[p.audience],
     ...p.variants.flatMap((v) => [v.size, v.age_range]),
   ];
@@ -104,7 +105,7 @@ async function getPublishedProducts(): Promise<Listed[]> {
  * La recherche se fait ici, mot à mot (voir catalogue-search), sur la liste en cache.
  */
 export async function getCatalogue(
-  filters: { categorie?: CategorySlug | null; q?: string; limit?: number; /** « recent » : sans mise en avant (Nouveautés). */ ordre?: "recent" } = {},
+  filters: { categorie?: string | null; q?: string; limit?: number; /** « recent » : sans mise en avant (Nouveautés). */ ordre?: "recent" } = {},
 ): Promise<CatalogueProduct[]> {
   if (process.env.NODE_ENV === "development" && !isSupabaseConfigured) return getDemoProducts(filters);
   let all: Listed[];
@@ -125,9 +126,11 @@ export async function getCatalogue(
     if (demo.length) return demo;
   }
   const terms = searchTerms(filters.q ?? "");
+  // Noms des catégories (réglés dans les paramètres) : « bébé » trouve les articles de la catégorie Bébés.
+  const labels = terms.length ? new Map((await getCategories()).map((c) => [c.slug, c.label])) : null;
   const products = all
     .filter((p) => !filters.categorie || p.category === filters.categorie)
-    .filter((p) => matchesSearch(searchFields(p, p.category), terms));
+    .filter((p) => matchesSearch(searchFields(p, labels?.get(p.category ?? "")), terms));
   // « Nouveautés » : les plus récents, sans tenir compte de la mise en avant.
   if (filters.ordre === "recent") products.sort((a, b) => b.created_at.localeCompare(a.created_at));
   const list = products.slice(0, filters.limit ?? 600);

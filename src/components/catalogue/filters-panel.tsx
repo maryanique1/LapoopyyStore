@@ -2,9 +2,9 @@ import Form from "next/form";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ChevronDown, Filter, RotateCcw } from "lucide-react";
-import { CATEGORIES } from "@/lib/catalogue";
+import type { Category } from "@/lib/catalogue";
 import type { AgeBucket, Filters, counts } from "@/lib/catalogue-filters";
-import type { CollectionKey, CollectionTheme } from "./collection-hero";
+import type { CollectionTheme } from "./collection-hero";
 
 type Counts = ReturnType<typeof counts>;
 
@@ -38,13 +38,16 @@ const field =
  * recharge la page avec les choix dans l'adresse ; « Réinitialiser » revient à la catégorie seule.
  */
 export function FiltersPanel({
+  categories,
   current,
   theme,
   filters,
   counts: c,
   q,
 }: {
-  current: CollectionKey;
+  categories: Category[];
+  /** Adresse de la catégorie affichée, ou « tous ». */
+  current: string;
   theme: CollectionTheme;
   filters: Filters;
   counts: Counts;
@@ -61,7 +64,7 @@ export function FiltersPanel({
 
       <Section title="Catégorie">
         <ul className="space-y-0.5">
-          {[{ slug: "tous" as const, label: "Tous les produits" }, ...CATEGORIES].map((cat) => (
+          {[{ slug: "tous", label: "Tous les produits" }, ...categories].map((cat) => (
             <li key={cat.slug}>
               <Link
                 href={cat.slug === "tous" ? "/catalogue" : `/catalogue?categorie=${cat.slug}`}

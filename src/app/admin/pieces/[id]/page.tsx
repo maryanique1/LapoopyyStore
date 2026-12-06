@@ -7,7 +7,8 @@ import { QrCode } from "@/components/dashboard/qr-code";
 import { PageSkeleton } from "@/components/dashboard/skeleton";
 import { ButtonLink, Card, PageHeader, Pill } from "@/components/dashboard/ui";
 import { requireAdmin } from "@/lib/auth/session";
-import { AUDIENCE_LABEL, PRODUCT_STATUS, findCategory, type ProductStatus } from "@/lib/catalogue";
+import { AUDIENCE_LABEL, PRODUCT_STATUS, type ProductStatus } from "@/lib/catalogue";
+import { getAdminCategories } from "@/lib/categories";
 import { siteUrl } from "@/lib/env";
 import { formatDateTime, formatFcfa } from "@/lib/format";
 import { labelPath } from "@/lib/references";
@@ -68,6 +69,7 @@ async function ArticleView({ params, searchParams }: Pick<PageProps<"/admin/piec
     .maybeSingle();
   const p = data as unknown as Product | null;
   if (!p) notFound();
+  const categories = await getAdminCategories();
   // Prix d'achat : le super admin seul le voit (la base ne le donne qu'à lui).
   const cost = isSuper
     ? (((await supabase.from("product_costs").select("unit_cost").eq("product_id", id).maybeSingle()).data?.unit_cost as number | undefined) ?? null)
@@ -82,7 +84,7 @@ async function ArticleView({ params, searchParams }: Pick<PageProps<"/admin/piec
   const frames = images.filter((i) => i.kind === "vue_360");
   const stock = variants.reduce((a, v) => a + v.stock_qty, 0);
   const st = PRODUCT_STATUS[p.status];
-  const category = findCategory(p.categories?.slug);
+  const category = categories.find((c) => c.slug === p.categories?.slug) ?? null;
 
   const checklist = [
     { ok: Boolean(category), text: category ? `Catégorie : ${category.label}` : "Une catégorie" },
@@ -165,7 +167,7 @@ async function ArticleView({ params, searchParams }: Pick<PageProps<"/admin/piec
             />
           </Card>
           <Card title="Informations">
-            <ProductForm product={{ ...p, category: category?.slug ?? "" }} />
+            <ProductForm product={{ ...p, category: category?.slug ?? "" }} categories={categories} />
           </Card>
         </div>
 
