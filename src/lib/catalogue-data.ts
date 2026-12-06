@@ -105,22 +105,28 @@ export async function getCatalogue(filters: { categorie?: CategorySlug | null; q
 /** Un article en ligne, par son adresse. Une lecture par requête (page + titre de l'onglet). */
 export const getPiece = cache(async function getPiece(slug: string): Promise<CatalogueProduct | null> {
   const supabase = await createClient();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("products")
     .select(`${SELECT}, categories(slug)`)
     .eq("status", "publiee")
     .eq("slug", slug)
     .maybeSingle();
+  // Une panne n'est pas un article introuvable : l'erreur s'affiche (page « Réessayer »), pas la page 404.
+  if (error) throw new Error(`Article : ${error.message}`);
   if (!data) return null;
   const { categories, ...row } = data as unknown as Row & { categories: { slug: string } | null };
   return { ...toProduct(row), category: categories?.slug ?? null };
 });
 
-/** Quantités réellement disponibles (stock moins les paiements en cours), par exemplaire. */
+/**
+ * Quantités réellement disponibles (stock moins les paiements en cours), par exemplaire.
+ * En panne, l'erreur remonte : afficher « disponible » ou « plus disponible » au hasard serait pire.
+ */
 export async function getAvailability(variantIds: string[]) {
   if (variantIds.length === 0) return new Map<string, { available: number; blocked: boolean }>();
   const supabase = await createClient();
-  const { data } = await supabase.rpc("variant_availability", { p_variant_ids: variantIds });
+  const { data, error } = await supabase.rpc("variant_availability", { p_variant_ids: variantIds });
+  if (error) throw new Error(`Disponibilité : ${error.message}`);
   return new Map(
     ((data ?? []) as { variant_id: string; available_qty: number; is_blocked: boolean }[]).map((r) => [
       r.variant_id,
@@ -134,7 +140,9 @@ export async function getCovers(productIds: string[]) {
   const ids = [...new Set(productIds)];
   if (ids.length === 0) return new Map<string, string | null>();
   const supabase = await createClient();
-  const { data } = await supabase.from("products").select("id, hanger_image_path, product_images(path, kind, position)").in("id", ids);
+  const { data, error } = await supabase.from("products").select("id, hanger_image_path, product_images(path, kind, position)").in("id", ids);
+  // Les photos ne sont qu'un plus : en panne, les lignes s'affichent sans photo.
+  if (error) console.error("[catalogue] photos :", error.message);
   return new Map(
     ((data ?? []) as { id: string; hanger_image_path: string | null; product_images: CatalogueProduct["images"] }[]).map((p) => [
       p.id,
@@ -147,7 +155,7 @@ export async function getCovers(productIds: string[]) {
 export async function getRelated(p: CatalogueProduct, limit = 4) {
   const supabase = await createClient();
   const audiences = p.audience === "mixte" ? ["fille", "garcon", "mixte"] : [p.audience, "mixte"];
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("products")
     .select(SELECT)
     .eq("status", "publiee")
@@ -155,6 +163,8 @@ export async function getRelated(p: CatalogueProduct, limit = 4) {
     .in("audience", audiences)
     .order("created_at", { ascending: false })
     .limit(12);
+  // Suggestions seulement : en panne, la fiche s'affiche sans elles.
+  if (error) console.error("[catalogue] suggestions :", error.message);
   return ((data ?? []) as unknown as Row[])
     .map(toProduct)
     .filter((x) => stockOf(x) > 0)

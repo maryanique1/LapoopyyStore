@@ -140,7 +140,14 @@ export function PhotoManager({ productId, productName, hangerPath, details, fram
           <div className="flex flex-wrap gap-2">
             <FilePick label={hangerPath ? "Remplacer la photo" : "Choisir la photo"} disabled={!!busy} onFiles={(f) => f[0] && setHanger(f[0])} />
             {hangerPath && (
-              <button type="button" disabled={!!busy} onClick={removeHanger} className={dangerBtn}>
+              <button
+                type="button"
+                disabled={!!busy}
+                onClick={() => {
+                  if (window.confirm("Supprimer définitivement la photo sur cintre ?")) removeHanger();
+                }}
+                className={dangerBtn}
+              >
                 <Trash2 className="size-4" aria-hidden />
                 Retirer
               </button>
@@ -160,7 +167,10 @@ export function PhotoManager({ productId, productName, hangerPath, details, fram
               <button
                 type="button"
                 disabled={!!busy}
-                onClick={() => removePhotos([p])}
+                onClick={() => {
+                  // Suppression définitive (fichier compris) : un toucher de travers au téléphone ne doit pas suffire.
+                  if (window.confirm(`Supprimer définitivement la photo de détail ${i + 1} ?`)) removePhotos([p]);
+                }}
                 className="absolute right-1.5 top-1.5 grid size-8 place-items-center rounded-full bg-white/95 text-rose-fonce shadow-sm transition hover:bg-rose-pale"
               >
                 <Trash2 className="size-4" aria-hidden />

@@ -1,10 +1,7 @@
 import "server-only";
 import { cache } from "react";
-import { formatPhone } from "@/lib/phone";
+import { formatPhone, SIGN_PHONE } from "@/lib/phone";
 import { createClient } from "@/lib/supabase/server";
-
-/** Numéro inscrit sur l'enseigne : utilisé tant que le super admin n'en a pas saisi un dans « Paramètres boutique ». */
-const SIGN_PHONE = "+2290153765252";
 
 export type ShopInfo = {
   /** Numéro de la boutique (WhatsApp et appels), au format international. */

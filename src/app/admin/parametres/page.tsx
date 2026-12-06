@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Smartphone, Trash2 } from "lucide-react";
 import { PageSkeleton } from "@/components/dashboard/skeleton";
+import { FormMessage } from "@/components/forms";
 import { Card, EmptyState, PageHeader, Pill } from "@/components/dashboard/ui";
 import { requireSuperAdmin } from "@/lib/auth/session";
 import { formatPhone } from "@/lib/phone";
@@ -13,21 +14,25 @@ export const metadata: Metadata = { title: "Paramètres boutique" };
 
 type Account = { id: string; operator: string; number: string; holder_name: string; is_active: boolean };
 
-export default function SettingsPage() {
+export default function SettingsPage({ searchParams }: PageProps<"/admin/parametres">) {
   return (
     <Suspense fallback={<PageSkeleton tiles={0} blocks={2} />}>
-      <SettingsView />
+      <SettingsView searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function SettingsView() {
+async function SettingsView({ searchParams }: Pick<PageProps<"/admin/parametres">, "searchParams">) {
   await requireSuperAdmin("/admin/parametres");
+  const failed = (await searchParams).erreur === "1";
   const supabase = await createClient();
   const [settingsRes, accountsRes] = await Promise.all([
     supabase.from("settings").select("key, value"),
     supabase.from("deposit_accounts").select("id, operator, number, holder_name, is_active").order("position"),
   ]);
+  // Une lecture en échec afficherait des réglages vides ou « Aucun numéro de dépôt » : la page d'erreur propose de réessayer.
+  const readError = settingsRes.error ?? accountsRes.error;
+  if (readError) throw new Error(`Paramètres : ${readError.message}`);
   const settings = Object.fromEntries((settingsRes.data ?? []).map((r) => [r.key, r.value])) as Record<string, unknown>;
   const accounts = (accountsRes.data ?? []) as Account[];
   const whatsapp = typeof settings.whatsapp_number === "string" ? settings.whatsapp_number : "";
@@ -35,6 +40,12 @@ async function SettingsView() {
   return (
     <>
       <PageHeader title="Paramètres boutique" subtitle="Réservé au super admin. Chaque modification est inscrite au journal d'activité." />
+
+      {failed && (
+        <div className="mb-6">
+          <FormMessage error="L'opération n'a pas abouti : rien n'a changé. Réessayez ; si le souci continue, regardez le journal d'activité." />
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-5">
         <Card className="xl:col-span-3" title="Boutique" subtitle="Coordonnées et règles du paiement">

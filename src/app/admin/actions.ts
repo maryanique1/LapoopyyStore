@@ -1,11 +1,13 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
 import { logAdmin } from "@/lib/admin-log";
 import { GENERIC_ERROR } from "@/lib/auth/errors";
 import type { FormState } from "@/lib/auth/form-state";
 import { getCurrentUser, type CurrentUser } from "@/lib/auth/session";
 import { MOBILE_MONEY_OPERATORS } from "@/lib/format";
+import { UUID_RE } from "@/lib/order-errors";
 import { normalizeWhatsapp } from "@/lib/phone";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -20,6 +22,14 @@ async function superAdmin(): Promise<CurrentUser | null> {
   return user?.role === "super_admin" && !user.mustChangePassword ? user : null;
 }
 
+/**
+ * Fin d'une action de bouton (formulaire simple, sans JavaScript) : retour à la page, avec ?erreur=1 si rien n'a changé.
+ * La page affiche alors un message : l'échec n'est jamais silencieux.
+ */
+function back(path: string, failed = false): never {
+  redirect(failed ? `${path}?erreur=1` : path);
+}
+
 function text(formData: FormData, name: string) {
   const v = formData.get(name);
   return typeof v === "string" ? v.trim() : "";
@@ -29,27 +39,28 @@ function text(formData: FormData, name: string) {
 
 /** Désactive ou réactive un compte admin : un admin désactivé ne peut plus se connecter. */
 export async function setAdminActive(formData: FormData) {
+  const page = "/admin/equipe";
   const actor = await superAdmin();
-  if (!actor) return;
+  if (!actor) back(page, true);
   const id = text(formData, "id");
   const active = text(formData, "active") === "1";
-  if (!id || id === actor.id) return;
+  if (!UUID_RE.test(id) || id === actor.id) back(page, true);
 
   const admin = createAdminClient();
   const { data: target } = await admin.from("profiles").select("role, email, full_name").eq("id", id).maybeSingle();
-  if (target?.role !== "admin") return; // jamais un client ni le super admin
+  if (target?.role !== "admin") back(page, true); // jamais un client ni le super admin
 
   const { error } = await admin.from("profiles").update({ is_active: active }).eq("id", id);
   if (error) {
     console.error("[admins] is_active :", error.message);
-    return;
+    back(page, true);
   }
   // Bloque aussi la connexion et le renouvellement de session côté Supabase Auth.
   const { error: banError } = await admin.auth.admin.updateUserById(id, { ban_duration: active ? "none" : "876000h" });
   if (banError) console.error("[admins] ban :", banError.message);
 
   await logAdmin(actor, active ? "admin_reactive" : "admin_desactive", "profile", id, { email: target.email, nom: target.full_name });
-  refresh();
+  back(page, Boolean(banError));
 }
 
 // --- Paramètres de la boutique ---------------------------------------------------------------
@@ -113,10 +124,11 @@ export async function addDepositAccount(_prev: FormState, formData: FormData): P
   if (Object.keys(fieldErrors).length) return { fieldErrors, values };
 
   const supabase = await createClient();
-  const { count } = await supabase.from("deposit_accounts").select("id", { count: "exact", head: true });
+  // À la suite du dernier (le nombre de numéros ne suffit pas : après une suppression, il retomberait sur une place prise).
+  const { data: last } = await supabase.from("deposit_accounts").select("position").order("position", { ascending: false }).limit(1).maybeSingle();
   const { data, error } = await supabase
     .from("deposit_accounts")
-    .insert({ operator, number, holder_name: holder, position: count ?? 0 })
+    .insert({ operator, number, holder_name: holder, position: (last?.position ?? -1) + 1 })
     .select("id")
     .single();
   if (error) {
@@ -129,30 +141,35 @@ export async function addDepositAccount(_prev: FormState, formData: FormData): P
 }
 
 export async function setDepositAccountActive(formData: FormData) {
+  const page = "/admin/parametres";
   const actor = await superAdmin();
-  if (!actor) return;
+  if (!actor) back(page, true);
   const id = text(formData, "id");
   const active = text(formData, "active") === "1";
+  if (!UUID_RE.test(id)) back(page, true);
   const supabase = await createClient();
-  const { error } = await supabase.from("deposit_accounts").update({ is_active: active }).eq("id", id);
-  if (error) {
-    console.error("[dépôt] activation :", error.message);
-    return;
+  // .select : une ligne non modifiée (droits, numéro supprimé entre-temps) compte comme un échec.
+  const { data, error } = await supabase.from("deposit_accounts").update({ is_active: active }).eq("id", id).select("id").maybeSingle();
+  if (error || !data) {
+    if (error) console.error("[dépôt] activation :", error.message);
+    back(page, true);
   }
   await logAdmin(actor, active ? "numero_depot_active" : "numero_depot_desactive", "deposit_account", id);
-  refresh();
+  back(page);
 }
 
 export async function deleteDepositAccount(formData: FormData) {
+  const page = "/admin/parametres";
   const actor = await superAdmin();
-  if (!actor) return;
+  if (!actor) back(page, true);
   const id = text(formData, "id");
+  if (!UUID_RE.test(id)) back(page, true);
   const supabase = await createClient();
   const { data, error } = await supabase.from("deposit_accounts").delete().eq("id", id).select("operator, number").maybeSingle();
-  if (error) {
-    console.error("[dépôt] suppression :", error.message);
-    return;
+  if (error || !data) {
+    if (error) console.error("[dépôt] suppression :", error.message);
+    back(page, true);
   }
-  await logAdmin(actor, "numero_depot_supprime", "deposit_account", id, data ?? undefined);
-  refresh();
+  await logAdmin(actor, "numero_depot_supprime", "deposit_account", id, data);
+  back(page);
 }

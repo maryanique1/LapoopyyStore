@@ -42,12 +42,13 @@ async function Checkout({ searchParams }: Pick<PageProps<"/commander">, "searchP
   // Depuis la fiche : l'article choisi ; sinon les lignes disponibles du panier.
   let items: Item[] = [];
   if (article) {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("product_variants")
       .select("id, size, age_range, products!inner(name, slug, price, price_on_request, status, hanger_image_path, product_images(path, kind, position))")
       .eq("id", article)
       .eq("products.status", "publiee")
       .maybeSingle();
+    if (error) throw new Error(`Commande, article : ${error.message}`);
     const row = data as unknown as {
       id: string;
       size: string | null;
@@ -64,13 +65,18 @@ async function Checkout({ searchParams }: Pick<PageProps<"/commander">, "searchP
           size: [row.size, row.age_range && row.age_range !== row.size ? row.age_range : null].filter(Boolean).join(" · "),
           price: row.products.price,
           quantity: 1,
-          image: coverPath({ hanger_image_path: row.products.hanger_image_path, images: row.products.product_images }),
+          // Même photo que dans le catalogue : les photos dans l'ordre choisi au back-office.
+          image: coverPath({
+            hanger_image_path: row.products.hanger_image_path,
+            images: [...row.products.product_images].sort((a, b) => a.position - b.position),
+          }),
           cutout: Boolean(row.products.hanger_image_path),
         },
       ];
     }
   } else {
-    const { data } = await supabase.rpc("get_my_cart");
+    const { data, error } = await supabase.rpc("get_my_cart");
+    if (error) throw new Error(`Commande, panier : ${error.message}`);
     const lines = (
       (data ?? []) as {
         variant_id: string;

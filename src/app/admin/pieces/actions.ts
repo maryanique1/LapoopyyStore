@@ -7,6 +7,7 @@ import { GENERIC_ERROR } from "@/lib/auth/errors";
 import type { FormState } from "@/lib/auth/form-state";
 import { getCurrentUser, isAdminRole, type CurrentUser } from "@/lib/auth/session";
 import { AUDIENCES, findCategory, miniPath, PRODUCTS_BUCKET, randomCode, slugify, type ProductStatus } from "@/lib/catalogue";
+import { UUID_RE } from "@/lib/order-errors";
 import { createClient } from "@/lib/supabase/server";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
@@ -21,6 +22,8 @@ async function categoryId(supabase: Supabase, slug: string) {
 // Chaque action revérifie le rôle ; la base applique les mêmes règles (RLS).
 
 const NOT_ALLOWED = "Action réservée à l'équipe de la boutique.";
+const NOT_FOUND = "Article introuvable : il a peut-être été supprimé. Rechargez la page.";
+const VARIANT_NOT_FOUND = "Exemplaire introuvable : il a peut-être été supprimé. Rechargez la page.";
 
 async function staff(): Promise<CurrentUser | null> {
   const user = await getCurrentUser();
@@ -175,16 +178,17 @@ export async function updateProduct(_prev: FormState, formData: FormData): Promi
   const actor = await staff();
   if (!actor) return { error: NOT_ALLOWED };
   const id = text(formData, "id");
+  if (!UUID_RE.test(id)) return { error: NOT_FOUND };
   const { fields, fieldErrors, values } = readProduct(formData);
   if (!fields) return { fieldErrors, values };
   const supabase = await createClient();
   const { category, ...changes } = fields;
   const category_id = await categoryId(supabase, category);
   if (!category_id) return { error: GENERIC_ERROR, values };
-  const { error } = await supabase.from("products").update({ ...changes, category_id }).eq("id", id);
-  if (error) {
-    console.error("[articles] modification :", error.message);
-    return { error: GENERIC_ERROR, values };
+  const { data: saved, error } = await supabase.from("products").update({ ...changes, category_id }).eq("id", id).select("id").maybeSingle();
+  if (error || !saved) {
+    if (error) console.error("[articles] modification :", error.message);
+    return { error: error ? GENERIC_ERROR : NOT_FOUND, values };
   }
   await logAdmin(actor, "piece_modifiee", "product", id, { nom: fields.name });
   refresh();
@@ -199,6 +203,7 @@ export async function setProductStatus(_prev: FormState, formData: FormData): Pr
   const actor = await staff();
   if (!actor) return { error: NOT_ALLOWED };
   const id = text(formData, "id");
+  if (!UUID_RE.test(id)) return { error: NOT_FOUND };
   const status = text(formData, "status") as ProductStatus;
   if (!["brouillon", "publiee", "archivee"].includes(status)) return { error: GENERIC_ERROR };
   const supabase = await createClient();
@@ -209,7 +214,7 @@ export async function setProductStatus(_prev: FormState, formData: FormData): Pr
       .select("price, price_on_request, description, category_id, hanger_image_path, product_variants(stock_qty), product_images(id)")
       .eq("id", id)
       .maybeSingle();
-    if (!p) return { error: "Article introuvable." };
+    if (!p) return { error: NOT_FOUND };
     const missing: string[] = [];
     if (!p.category_id) missing.push("une catégorie");
     if (!(p.price > 0) && !p.price_on_request) missing.push("un prix (ou « Prix sur demande »)");
@@ -229,7 +234,6 @@ export async function setProductStatus(_prev: FormState, formData: FormData): Pr
   };
 }
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Commandes pas encore terminées : leurs articles ne peuvent pas être supprimés. */
 const ORDERS_IN_PROGRESS = ["a_contacter", "paiement_a_verifier", "payee", "prete", "en_livraison"];
 
@@ -290,6 +294,7 @@ export async function addVariant(_prev: FormState, formData: FormData): Promise<
   const actor = await staff();
   if (!actor) return { error: NOT_ALLOWED };
   const productId = text(formData, "product_id");
+  if (!UUID_RE.test(productId)) return { error: NOT_FOUND };
   const values = {
     size: text(formData, "size"),
     age_range: text(formData, "age_range"),
@@ -322,6 +327,7 @@ export async function updateVariant(_prev: FormState, formData: FormData): Promi
   const actor = await staff();
   if (!actor) return { error: NOT_ALLOWED };
   const id = text(formData, "id");
+  if (!UUID_RE.test(id)) return { error: VARIANT_NOT_FOUND };
   const values = {
     size: text(formData, "size"),
     age_range: text(formData, "age_range"),
@@ -363,6 +369,7 @@ export async function deleteVariant(_prev: FormState, formData: FormData): Promi
   const actor = await staff();
   if (!actor) return { error: NOT_ALLOWED };
   const id = text(formData, "id");
+  if (!UUID_RE.test(id)) return { error: VARIANT_NOT_FOUND };
   const supabase = await createClient();
   // Un exemplaire déjà commandé reste en base (historique des commandes, paiements en cours).
   const { count } = await supabase.from("order_items").select("id", { count: "exact", head: true }).eq("variant_id", id);

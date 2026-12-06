@@ -21,7 +21,8 @@ const INPUT =
  * Le formulaire compose le message et l'ouvre dans WhatsApp, adressé au numéro de la boutique ; rien n'est stocké sur le site.
  */
 export function ContactForm({ phone }: { phone: string }) {
-  const [opened, setOpened] = useState(false);
+  // Lien du message préparé : le navigateur peut bloquer la nouvelle fenêtre sans le dire, d'où un lien de secours.
+  const [link, setLink] = useState<string | null>(null);
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -33,8 +34,9 @@ export function ContactForm({ phone }: { phone: string }) {
     const lines = ["Bonjour Lapoopyy Store !", "", `Sujet : ${subject}`];
     if (article) lines.push(`Article : ${article}`);
     lines.push("", message, "", tel ? `${name} · ${tel}` : name);
-    window.open(whatsappLink(phone, lines.join("\n")), "_blank", "noopener,noreferrer");
-    setOpened(true);
+    const url = whatsappLink(phone, lines.join("\n"));
+    window.open(url, "_blank", "noopener,noreferrer");
+    setLink(url);
   }
 
   return (
@@ -94,11 +96,18 @@ export function ContactForm({ phone }: { phone: string }) {
         Envoyer le message
       </button>
 
-      <p role="status" className={`mt-4 flex items-start justify-center gap-2 text-center text-sm ${opened ? "font-bold text-vert-fonce" : "text-gris"}`}>
+      <p role="status" className={`mt-4 flex items-start justify-center gap-2 text-center text-sm ${link ? "font-bold text-vert-fonce" : "text-gris"}`}>
         <WhatsAppIcon className="mt-px size-4 shrink-0 text-[#1faa53]" />
-        {opened
-          ? "WhatsApp s'est ouvert avec votre message : il ne vous reste qu'à l'envoyer."
-          : "Votre message s'ouvre dans WhatsApp, prêt à être envoyé à la boutique."}
+        {link ? (
+          <span>
+            Votre message est prêt dans WhatsApp : appuyez sur « Envoyer ».{" "}
+            <a href={link} target="_blank" rel="noopener noreferrer" className="underline">
+              WhatsApp ne s&apos;est pas ouvert ? Touchez ici.
+            </a>
+          </span>
+        ) : (
+          "Votre message s'ouvre dans WhatsApp, prêt à être envoyé à la boutique."
+        )}
       </p>
     </form>
   );

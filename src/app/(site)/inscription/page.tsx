@@ -5,7 +5,7 @@ import { AuthCard, FormSkeleton } from "@/components/auth-card";
 import { GoogleSignIn } from "@/components/google-sign-in";
 import { isGoogleEnabled } from "@/lib/auth/google";
 import { safeNext } from "@/lib/auth/redirect";
-import { hasSession } from "@/lib/auth/session";
+import { getCurrentUser, hasBlockedSession, homeOf } from "@/lib/auth/session";
 import { SignupForm } from "./signup-form";
 
 export const metadata: Metadata = { title: "Créer un compte" };
@@ -26,7 +26,8 @@ export default function SignupPage({ searchParams }: PageProps<"/inscription">) 
 async function SignupLoader({ searchParams }: Pick<PageProps<"/inscription">, "searchParams">) {
   const params = await searchParams;
   const suite = safeNext(typeof params.suite === "string" ? params.suite : null);
-  if (await hasSession()) redirect(suite ?? "/compte");
+  const user = await getCurrentUser();
+  if (user) redirect(suite ?? homeOf(user.role));
   return (
     <>
       {(await isGoogleEnabled()) && <GoogleSignIn suite={suite ?? ""} />}

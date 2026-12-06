@@ -118,7 +118,9 @@ async function AdminDashboard({ searchParams }: Pick<PageProps<"/admin">, "searc
       .order("expires_at")
       .limit(5),
   ]);
-  if (statsRes.error) throw new Error(`Tableau de bord : ${statsRes.error.message}`);
+  // Une lecture en échec ne doit jamais s'afficher « Rien à traiter » : la page d'erreur propose de réessayer.
+  const failed = statsRes.error ?? pendingRes.error ?? latestRes.error ?? locksRes.error;
+  if (failed) throw new Error(`Tableau de bord : ${failed.message}`);
 
   const s = statsRes.data as AdminStats;
   const byStatus = (k: OrderStatus) => Number(s.orders_by_status[k] ?? 0);

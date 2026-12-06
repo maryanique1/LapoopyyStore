@@ -43,12 +43,17 @@ export async function signIn(_prev: FormState, formData: FormData): Promise<Form
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("is_active, must_change_password, role")
+    .select("is_active, must_change_password, temp_password_expires_at, role")
     .eq("id", data.user.id)
     .maybeSingle();
   if (profile && !profile.is_active) {
     await supabase.auth.signOut();
     return { error: "Ce compte est désactivé. Écrivez-nous sur WhatsApp.", values };
+  }
+  // Mot de passe provisoire (compte créé par le super admin) : valable jusqu'à sa date limite seulement.
+  if (profile?.must_change_password && profile.temp_password_expires_at && new Date(profile.temp_password_expires_at).getTime() < Date.now()) {
+    await supabase.auth.signOut();
+    return { error: "Ce mot de passe provisoire a expiré. Demandez-en un nouveau au super admin, ou utilisez « Mot de passe oublié ».", values };
   }
   await rememberAccount();
   if (profile?.must_change_password) redirect("/compte/nouveau-mot-de-passe?premiere=1");
@@ -220,11 +225,12 @@ export async function updateProfile(_prev: FormState, formData: FormData): Promi
   if (deliveryArea.length > 200) fieldErrors.delivery_area = "Adresse trop longue (200 caractères au plus).";
   if (Object.keys(fieldErrors).length) return { fieldErrors, values };
 
+  // Le formulaire de l'équipe n'a ni adresse de livraison ni choix des alertes WhatsApp : ces champs restent intacts.
+  const changes = isAdminRole(user.role)
+    ? { full_name: fullName, whatsapp_phone: whatsapp }
+    : { full_name: fullName, whatsapp_phone: whatsapp, delivery_area: deliveryArea || null, whatsapp_opt_in: optIn };
   const supabase = await createClient();
-  const { error } = await supabase
-    .from("profiles")
-    .update({ full_name: fullName, whatsapp_phone: whatsapp, delivery_area: deliveryArea || null, whatsapp_opt_in: optIn })
-    .eq("id", user.id);
+  const { error } = await supabase.from("profiles").update(changes).eq("id", user.id);
   if (error) {
     console.error("[profil] mise à jour :", error.message);
     return { error: GENERIC_ERROR, values };

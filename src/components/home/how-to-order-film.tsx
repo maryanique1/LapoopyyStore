@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { Check, House, Motorbike, Package, Pointer, ShoppingCart, Store, User } from "lucide-react";
+import { Check, House, Motorbike, Package, Pause, Play, Pointer, ShoppingCart, Store, User } from "lucide-react";
 import { StoreWordmark } from "@/components/lapoopyy-wordmark";
 import { BodyOnHanger, DressOnHanger, TeeOnHanger } from "./illustrations";
 import f from "./how-to-order-film.module.css";
@@ -37,6 +37,8 @@ export function HowToOrderFilm({ steps, children }: { steps: FilmStep[]; childre
   const root = useRef<HTMLDivElement>(null);
   const [inView, setInView] = useState(true);
   const [run, setRun] = useState(0);
+  // Pause demandée par le visiteur (animation en boucle : il doit pouvoir l'arrêter).
+  const [stopped, setStopped] = useState(false);
 
   useEffect(() => {
     const el = root.current;
@@ -59,7 +61,7 @@ export function HowToOrderFilm({ steps, children }: { steps: FilmStep[]; childre
   ];
 
   return (
-    <div ref={root} data-paused={inView ? undefined : ""} className={`${f.film} relative overflow-hidden px-4 pb-10 pt-12 sm:px-8 sm:pb-12 sm:pt-14`}>
+    <div ref={root} data-paused={inView && !stopped ? undefined : ""} className={`${f.film} relative overflow-hidden px-4 pb-10 pt-12 sm:px-8 sm:pb-12 sm:pt-14`}>
       <div key={`fonds-${run}`} aria-hidden className="absolute inset-0 motion-reduce:hidden">
         {TONES.map((t, i) => (
           <div key={i} className={`${f.a} ${f.bg} absolute inset-0 ${t.bg}`} style={scene(i)}>
@@ -105,6 +107,16 @@ export function HowToOrderFilm({ steps, children }: { steps: FilmStep[]; childre
           ))}
         </div>
       </div>
+
+      <button
+        type="button"
+        onClick={() => setStopped((v) => !v)}
+        aria-pressed={stopped}
+        className="absolute bottom-3 right-3 grid size-10 place-items-center rounded-full bg-white/90 text-marine shadow-sm ring-1 ring-ligne transition hover:bg-white motion-reduce:hidden sm:bottom-4 sm:right-6"
+      >
+        {stopped ? <Play className="size-4" aria-hidden /> : <Pause className="size-4" aria-hidden />}
+        <span className="sr-only">{stopped ? "Relancer l'animation" : "Mettre l'animation en pause"}</span>
+      </button>
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { getCurrentUser, isAdminRole } from "@/lib/auth/session";
 import { ORDER_ERRORS, UUID_RE, orderErrorMessage } from "@/lib/order-errors";
+import { normalizeWhatsapp } from "@/lib/phone";
 import { createClient } from "@/lib/supabase/server";
 
 // Panier, commande et paiement, côté client. La base vérifie tout (stock, verrous, propriétaire) ;
@@ -35,16 +36,22 @@ export async function addToCart(_: ActionState, formData: FormData): Promise<Act
   return { success: "Ajouté à votre panier." };
 }
 
-/** Change la quantité d'une ligne du panier ; 0 la retire. */
+/**
+ * Change la quantité d'une ligne du panier ; 0 la retire. Formulaire simple (sans JavaScript) :
+ * un refus de la base revient au panier avec ?erreur=quantite, qui affiche un message ; un succès l'efface.
+ */
 export async function updateCartLine(formData: FormData) {
   await buyer("/panier");
   const variant = String(formData.get("variant") ?? "");
   const quantity = Math.max(0, Math.min(99, Math.trunc(Number(formData.get("quantity")) || 0)));
-  if (!UUID_RE.test(variant)) return;
+  if (!UUID_RE.test(variant)) redirect("/panier?erreur=quantite");
   const supabase = await createClient();
   const { error } = await supabase.rpc("set_cart_quantity", { p_variant: variant, p_quantity: quantity });
-  if (error) console.error("[panier] quantité :", error.message);
-  refresh();
+  if (error) {
+    console.error("[panier] quantité :", error.message);
+    redirect("/panier?erreur=quantite");
+  }
+  redirect("/panier");
 }
 
 /** Le client a lu les alertes « un autre client s'intéresse à cet article ». */
@@ -75,13 +82,18 @@ export async function placeOrder(_: ActionState, formData: FormData): Promise<Ac
     accept_terms: formData.get("accept_terms") === "on" ? "on" : "",
   };
 
+  // Numéro au format international : le lien WhatsApp de l'équipe doit tomber sur le bon client.
+  const phone = normalizeWhatsapp(values.contact_phone);
+  if (!phone) return { error: "Numéro WhatsApp non valide. Exemple : 01 97 00 00 00.", values };
+
   const supabase = await createClient();
   let items: { variant_id: string; quantity: number }[];
   if (article) {
     if (!UUID_RE.test(article)) return { error: ORDER_ERRORS.PIECE_INTROUVABLE, values };
     items = [{ variant_id: article, quantity: 1 }];
   } else {
-    const { data } = await supabase.rpc("get_my_cart");
+    const { data, error: cartError } = await supabase.rpc("get_my_cart");
+    if (cartError) return { error: orderErrorMessage(cartError), values };
     items = ((data ?? []) as { variant_id: string; quantity: number; state: string }[])
       .filter((l) => l.state === "disponible")
       .map((l) => ({ variant_id: l.variant_id, quantity: l.quantity }));
@@ -93,7 +105,7 @@ export async function placeOrder(_: ActionState, formData: FormData): Promise<Ac
     p_delivery_mode: values.delivery_mode,
     p_delivery_area: values.delivery_area,
     p_contact_name: values.contact_name,
-    p_contact_phone: values.contact_phone,
+    p_contact_phone: phone,
     p_accept_terms: values.accept_terms === "on",
   });
   if (error) return { error: orderErrorMessage(error), values };

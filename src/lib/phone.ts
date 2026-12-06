@@ -1,3 +1,6 @@
+/** Numéro inscrit sur l'enseigne : repli tant que le super admin n'en a pas saisi un, et sur les pages d'erreur (base injoignable). */
+export const SIGN_PHONE = "+2290153765252";
+
 /**
  * Numéros WhatsApp, enregistrés au format international (+229…).
  * Bénin : depuis fin 2024, les mobiles ont 10 chiffres et commencent par 01 ;

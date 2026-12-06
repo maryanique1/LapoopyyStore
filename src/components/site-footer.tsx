@@ -1,3 +1,4 @@
+import { cacheLife } from "next/cache";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Phone } from "lucide-react";
@@ -13,8 +14,16 @@ const LINKS = [
   { href: "/contact", label: "Contact" },
 ];
 
-// Année fixée à la construction de la page (pas d'horloge pendant le pré-rendu).
-const COPYRIGHT_YEAR = 2026;
+/** L'année en cours, mise en cache et relue chaque jour : le pied de page passe tout seul à la nouvelle année. */
+async function currentYear() {
+  "use cache";
+  cacheLife("days");
+  return new Date().getFullYear();
+}
+
+async function Copyright() {
+  return <>© {await currentYear()} Lapoopyy Store. Tous droits réservés.</>;
+}
 
 /** Pied de page (maquette) : le nom de la boutique, les liens, WhatsApp, les réseaux, le liseré aux quatre couleurs. */
 export function SiteFooter() {
@@ -54,7 +63,7 @@ export function SiteFooter() {
         <span className="flex-1 bg-rose-vif" />
         <span className="flex-1 bg-vert-vif" />
       </div>
-      <p className="bg-white px-4 py-4 text-center text-sm text-marine/80">© {COPYRIGHT_YEAR} Lapoopyy Store. Tous droits réservés.</p>
+      <p className="bg-white px-4 py-4 text-center text-sm text-marine/80"><Copyright /></p>
     </footer>
   );
 }

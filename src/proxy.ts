@@ -4,7 +4,7 @@ import { isSupabaseConfigured, supabasePublishableKey, supabaseUrl } from "@/lib
 
 // Espaces réservés aux personnes connectées. Le contrôle du rôle (admin, super admin) se fait
 // ensuite côté serveur et en base (RLS) : le proxy ne fait que rediriger les visiteurs.
-const PROTECTED = ["/admin", "/compte", "/panier", "/commande"];
+const PROTECTED = ["/admin", "/compte", "/panier", "/commander"];
 
 export async function proxy(request: NextRequest) {
   if (!isSupabaseConfigured) {

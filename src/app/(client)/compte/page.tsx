@@ -20,6 +20,7 @@ import { PageSkeleton } from "@/components/dashboard/skeleton";
 import { ButtonLink, Card, CardLink, EmptyState, KpiTile, PageHeader, StatusBadge } from "@/components/dashboard/ui";
 import { requireClient } from "@/lib/auth/session";
 import { formatDate, formatFcfa, formatMonthYear, formatNumber, whatsappLink, type OrderStatus } from "@/lib/format";
+import { getShopInfo } from "@/lib/shop";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Mon espace" };
@@ -56,7 +57,7 @@ async function AccountHome({ searchParams }: Pick<PageProps<"/compte">, "searchP
   const params = await searchParams;
   const supabase = await createClient();
 
-  const [statsRes, ordersRes, whatsappRes] = await Promise.all([
+  const [statsRes, ordersRes, shop] = await Promise.all([
     supabase.rpc("client_dashboard"),
     supabase
       .from("orders")
@@ -64,13 +65,16 @@ async function AccountHome({ searchParams }: Pick<PageProps<"/compte">, "searchP
       .eq("user_id", user.id)
       .order("created_at", { ascending: false })
       .limit(4),
-    supabase.from("settings").select("value").eq("key", "whatsapp_number").maybeSingle(),
+    getShopInfo(),
   ]);
   if (statsRes.error) throw new Error(`Mon espace : ${statsRes.error.message}`);
+  // En panne, pas de « aucune commande » trompeur : la page d'erreur propose de réessayer.
+  if (ordersRes.error) throw new Error(`Mon espace, commandes : ${ordersRes.error.message}`);
 
   const s = statsRes.data as ClientStats;
   const orders = (ordersRes.data ?? []) as unknown as OrderRow[];
-  const shopWhatsapp = typeof whatsappRes.data?.value === "string" ? whatsappRes.data.value : "";
+  // Même numéro que le reste du site (celui de l'enseigne tant qu'aucun n'est réglé).
+  const shopWhatsapp = shop.phone;
   const firstName = user.fullName.trim().split(/\s+/)[0];
 
   return (

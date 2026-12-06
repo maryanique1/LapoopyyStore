@@ -13,10 +13,10 @@ import { DeleteProductButton } from "../_components/delete-products";
 import { PhotoManager } from "../_components/photo-manager";
 import { ProductForm } from "../_components/product-form";
 import { StatusButtons, VariantsManager, type VariantRow } from "../_components/variants-manager";
+import { UUID_RE } from "@/lib/order-errors";
 
 export const metadata: Metadata = { title: "Fiche de l'article" };
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type Product = {
   id: string;

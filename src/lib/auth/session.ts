@@ -48,12 +48,20 @@ export const getCurrentUser = cache(async function getCurrentUser(): Promise<Cur
   };
 });
 
-/** Vrai si une session valide existe (sans lire le profil) : pour l'en-tête et les redirections. */
-export async function hasSession(): Promise<boolean> {
+/**
+ * Vrai si la session est celle d'un compte désactivé (jeton encore valide, profil inactif ou absent).
+ * La connexion ne doit pas y renvoyer vers l'espace (qui renverrait à la connexion : boucle) mais afficher le formulaire.
+ * Faux si la base ne répond pas : on ne déclare pas désactivé un compte qu'on n'a pas pu lire.
+ */
+export async function hasBlockedSession(): Promise<boolean> {
   if (!isSupabaseConfigured) return false;
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
-  return Boolean(data?.claims?.sub);
+  const userId = data?.claims?.sub;
+  if (!userId) return false;
+  const { data: profile, error } = await supabase.from("profiles").select("is_active").eq("id", userId).maybeSingle();
+  if (error) return false;
+  return !profile || !profile.is_active;
 }
 
 export function isAdminRole(role: Role) {

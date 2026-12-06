@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { AlertTriangle, Lock, Minus, Plus, ShoppingBag, Shirt, Smartphone, Trash2, Truck } from "lucide-react";
 import { requireClient } from "@/lib/auth/session";
-import { photoMiniUrl } from "@/lib/catalogue";
+import { photoMiniUrl, PRICE_ON_REQUEST } from "@/lib/catalogue";
 import { getCovers } from "@/lib/catalogue-data";
 import { formatFcfa, MOBILE_MONEY_OPERATORS } from "@/lib/format";
 import { dismissCartAlerts, updateCartLine } from "@/lib/orders/actions";
@@ -23,13 +23,13 @@ type CartLine = {
   quantity: number;
   stock_qty: number;
   available_qty: number;
-  state: "disponible" | "bloquee" | "plus_disponible";
+  state: "disponible" | "bloquee" | "plus_disponible" | "sur_demande";
   has_alert: boolean;
   /** Photo affichée : sur cintre (détourée), sinon la première photo de l'article. */
   image?: string | null;
 };
 
-export default function CartPage() {
+export default function CartPage({ searchParams }: PageProps<"/panier">) {
   return (
     <>
       <section className="bg-[linear-gradient(180deg,#fff7d6_0%,#fffcf6_100%)] px-4 pb-4 pt-12 sm:px-8 sm:pt-16">
@@ -42,14 +42,16 @@ export default function CartPage() {
         </div>
       </section>
       <Suspense fallback={<CartSkeleton />}>
-        <Cart />
+        <Cart searchParams={searchParams} />
       </Suspense>
     </>
   );
 }
 
-async function Cart() {
+async function Cart({ searchParams }: Pick<PageProps<"/panier">, "searchParams">) {
   await requireClient("/panier");
+  // Renvoyé ici par « + », « − » ou « Retirer » quand la base a refusé le changement.
+  const failed = (await searchParams).erreur === "quantite";
   const supabase = await createClient();
   const [{ data, error }, { data: alertSetting }] = await Promise.all([
     supabase.rpc("get_my_cart"),
@@ -94,6 +96,12 @@ async function Cart() {
     <section className="bg-creme px-4 pb-24 pt-6 sm:px-8">
       <div className="mx-auto grid max-w-6xl grid-cols-1 items-start gap-6 lg:grid-cols-[1fr_22rem]">
         <div className="space-y-4">
+          {failed && (
+            <p className="flex items-start gap-2 rounded-3xl bg-rose-pale p-4 text-sm font-bold text-rose-fonce ring-1 ring-rose/40" role="alert">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+              Le changement n&apos;a pas pu être enregistré. Réessayez ; si le souci continue, écrivez-nous sur WhatsApp.
+            </p>
+          )}
           {alerts.length > 0 && (
             <div className="rounded-3xl bg-jaune-pale p-5 ring-1 ring-jaune/60" role="status">
               <p className="flex items-center gap-2 font-titre text-lg font-bold text-encre">
@@ -103,7 +111,7 @@ async function Cart() {
               <ul className="mt-2 space-y-1 text-sm text-encre">
                 {alerts.map((l) => (
                   <li key={l.variant_id}>
-                    {alertText.replace("{nom}", l.product_name).replace("{taille}", l.size || l.age_range || "taille unique")}
+                    {alertText.replaceAll("{nom}", l.product_name).replaceAll("{taille}", l.size || l.age_range || "taille unique")}
                   </li>
                 ))}
               </ul>
@@ -195,14 +203,22 @@ function CartRow({ line: l }: { line: CartLine }) {
             </Link>
             {size && <p className="text-sm text-gris">{size}</p>}
           </div>
-          <p className="shrink-0 font-extrabold tabular-nums text-encre">{formatFcfa(l.unit_price * l.quantity)}</p>
+          <p className="shrink-0 font-extrabold tabular-nums text-encre">{l.state === "sur_demande" ? PRICE_ON_REQUEST : formatFcfa(l.unit_price * l.quantity)}</p>
         </div>
 
-        {off && (
+        {/* Passé en prix sur demande depuis l'ajout au panier : la fiche propose d'écrire sur WhatsApp. */}
+        {l.state === "sur_demande" ? (
+          <Link
+            href={`/catalogue/${l.product_slug}`}
+            className="mt-2 w-fit rounded-full bg-vert-pale px-3 py-1 text-xs font-extrabold text-vert-fonce hover:underline"
+          >
+            Prix sur demande : demandez-le sur WhatsApp depuis la fiche
+          </Link>
+        ) : off ? (
           <p className={`mt-2 w-fit rounded-full px-3 py-1 text-xs font-extrabold ${l.state === "bloquee" ? "bg-jaune-pale text-jaune-fonce" : "bg-rose-pale text-rose-fonce"}`}>
             {l.state === "bloquee" ? "Bloqué : paiement d'un autre client en vérification" : "Plus disponible"}
           </p>
-        )}
+        ) : null}
 
         <form action={updateCartLine} className="mt-auto flex items-center justify-between gap-3 pt-3">
           <input type="hidden" name="variant" value={l.variant_id} />

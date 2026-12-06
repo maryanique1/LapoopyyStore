@@ -51,7 +51,7 @@ function MobileMenuInner({ links, categories, search, phone }: Props) {
       </button>
       <nav
         id="menu-site"
-        aria-label="Navigation principale"
+        aria-label="Menu"
         hidden={!open}
         className="absolute inset-x-0 top-full max-h-[calc(100dvh-4rem)] overflow-y-auto border-b border-ligne bg-white px-4 pb-5 pt-3 shadow-xl shadow-black/10"
       >

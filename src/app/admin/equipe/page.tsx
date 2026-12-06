@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Mail, ShieldCheck } from "lucide-react";
 import { PageSkeleton } from "@/components/dashboard/skeleton";
+import { FormMessage } from "@/components/forms";
 import { Avatar, Card, PageHeader, Pill } from "@/components/dashboard/ui";
 import { requireSuperAdmin, ROLE_LABEL, type Role } from "@/lib/auth/session";
 import { formatDate } from "@/lib/format";
@@ -22,16 +23,17 @@ type Staff = {
   created_at: string;
 };
 
-export default function TeamPage() {
+export default function TeamPage({ searchParams }: PageProps<"/admin/equipe">) {
   return (
     <Suspense fallback={<PageSkeleton tiles={0} blocks={2} />}>
-      <TeamView />
+      <TeamView searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function TeamView() {
+async function TeamView({ searchParams }: Pick<PageProps<"/admin/equipe">, "searchParams">) {
   const me = await requireSuperAdmin("/admin/equipe");
+  const failed = (await searchParams).erreur === "1";
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("profiles")
@@ -45,6 +47,12 @@ async function TeamView() {
   return (
     <>
       <PageHeader title="Administrateurs" subtitle="Les comptes de l'équipe qui gèrent la boutique. Réservé au super admin." />
+
+      {failed && (
+        <div className="mb-6">
+          <FormMessage error="L'opération n'a pas abouti : rien n'a changé. Réessayez ; si le souci continue, regardez le journal d'activité." />
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2" title="Équipe" subtitle={`${staff.length} compte${staff.length > 1 ? "s" : ""}`}>

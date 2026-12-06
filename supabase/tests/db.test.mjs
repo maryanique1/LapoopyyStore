@@ -392,6 +392,32 @@ await as(ids.c3, async () => {
   );
 });
 
+// --- Panier : plafond au disponible, article passé en prix sur demande -------------------------
+const vBascule = await as(ids.admin, async () => {
+  const cat = await one("select id from public.categories where slug = 'chaussures-accessoires'");
+  const p = await one(
+    "insert into public.products (category_id, name, slug, price, status) values ($1, 'Claquettes', 'claquettes', 5000, 'publiee') returning id",
+    [cat.id],
+  );
+  return (await one("insert into public.product_variants (product_id, reference, stock_qty) values ($1, 'LPS-0004', 2) returning id", [p.id])).id;
+});
+await as(ids.c3, () => db.query("select public.add_to_cart($1)", [vBascule]));
+await as(ids.c2, () =>
+  db.query("select public.create_order($1, 'maintenant', 'retrait', null, 'Client 2', '+22900000002', true)", [
+    JSON.stringify([{ variant_id: vBascule, quantity: 1 }]),
+  ]),
+);
+await as(ids.c3, async () => {
+  await db.query("select public.set_cart_quantity($1, 5)", [vBascule]);
+  const q = (await one("select quantity from public.cart_items where variant_id = $1", [vBascule]))?.quantity;
+  check("panier : quantité plafonnée aux exemplaires libres (2 en stock, 1 en paiement)", q === 1, `quantité ${q}`);
+});
+await as(ids.admin, () => db.query("update public.products set price_on_request = true where slug = 'claquettes'"));
+await as(ids.c3, async () => {
+  const line = await one("select state from public.get_my_cart() where variant_id = $1", [vBascule]);
+  check("panier : article passé en prix sur demande, plus commandable", line?.state === "sur_demande", line?.state);
+});
+
 // --- Bilan ---------------------------------------------------------------------------
 console.log(`\n${passed} vérifications réussies, ${failures.length} échec(s).`);
 for (const f of failures) console.log("  ÉCHEC :", f);
