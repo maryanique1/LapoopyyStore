@@ -14,7 +14,7 @@ const MESSAGES: Record<string, string> = {
   email_address_not_authorized:
     "Les emails du site ne sont pas encore activés. Écrivez-nous sur WhatsApp, nous créerons votre accès.",
   signup_disabled: "Les inscriptions sont fermées pour le moment.",
-  user_banned: "Ce compte est désactivé. Écrivez-nous sur WhatsApp.",
+  user_banned: "Ce compte est désactivé ou fermé. Écrivez-nous sur WhatsApp.",
   session_not_found: "Votre session a expiré : reconnectez-vous.",
   session_expired: "Votre session a expiré : reconnectez-vous.",
   otp_expired: "Ce lien a expiré. Demandez-en un nouveau.",

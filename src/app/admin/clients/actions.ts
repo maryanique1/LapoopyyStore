@@ -7,7 +7,8 @@ import { UUID_RE } from "@/lib/order-errors";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
- * Désactive ou réactive un compte client (fausses captures, abus…) : un client désactivé ne peut plus se connecter
+ * Désactive ou réactive un compte client (fausses captures, abus… ; ou réouverture d'un compte supprimé par le client,
+ * à sa demande) : un client désactivé ne peut plus se connecter
  * ni commander ; ses commandes restent. Toute l'équipe peut le faire ; chaque changement est inscrit au journal.
  * Retour à la liste (même recherche), avec ?erreur=1 si rien n'a changé.
  */
@@ -31,7 +32,8 @@ export async function setClientActive(formData: FormData) {
   const { data: target } = await admin.from("profiles").select("role, email, full_name").eq("id", id).maybeSingle();
   if (target?.role !== "client") back(true); // jamais un membre de l'équipe
 
-  const { error } = await admin.from("profiles").update({ is_active: active }).eq("id", id);
+  // Réactiver un compte supprimé par le client (à sa demande) le rouvre.
+  const { error } = await admin.from("profiles").update(active ? { is_active: true, deleted_at: null } : { is_active: false }).eq("id", id);
   if (error) {
     console.error("[clients] is_active :", error.message);
     back(true);

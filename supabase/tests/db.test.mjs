@@ -505,6 +505,28 @@ await as(ids.superAdmin, async () => {
 check("article supprimé : retiré des paniers", (await one("select count(*)::int n from public.cart_items where variant_id = $1", [corbeille.v])).n === 0);
 check("article supprimé : journal", (await one("select count(*)::int n from public.admin_logs where action = 'piece_supprimee' and target_id = $1", [corbeille.p])).n === 1);
 
+// --- Suppression du compte par le client : refusée avec une commande en cours, rien n'est effacé ---------
+const c4 = "00000000-0000-0000-0000-0000000000c4";
+await db.query("insert into auth.users (id, email, raw_user_meta_data) values ($1, 'c4@test.local', $2)", [c4, { full_name: "Cliente 4", whatsapp_phone: "+22900000004" }]);
+await as(c4, () => db.query("select public.add_to_cart($1, 1)", [vComptoir]));
+const busyClient = await one(
+  "select o.user_id from public.orders o join public.profiles p on p.id = o.user_id where p.role = 'client' and p.is_active and o.status = any (public._orders_in_progress()) limit 1",
+);
+if (busyClient) {
+  await as(busyClient.user_id, () =>
+    expectError("suppression du compte : refusée avec une commande en cours", "COMMANDE_EN_COURS", () => db.query("select public.delete_my_account()")),
+  );
+} else {
+  failures.push("suppression du compte : aucun client avec une commande en cours pour le test");
+}
+await as(ids.admin, () => expectError("suppression du compte : pas pour l'équipe", "RESERVE_CLIENT", () => db.query("select public.delete_my_account()")));
+await as(c4, () => db.query("select public.delete_my_account()"));
+const gone = await one("select is_active, deleted_at, full_name, email from public.profiles where id = $1", [c4]);
+check("compte supprimé : fermé, mais profil gardé", gone && !gone.is_active && gone.deleted_at && gone.full_name === "Cliente 4" && gone.email === "c4@test.local", JSON.stringify(gone));
+check("compte supprimé : panier vidé", (await one("select count(*)::int n from public.cart_items where user_id = $1", [c4])).n === 0);
+check("compte supprimé : inscrit au journal", (await one("select count(*)::int n from public.admin_logs where action = 'compte_supprime_par_client' and target_id = $1", [c4])).n === 1);
+await as(c4, () => expectError("compte supprimé : plus de panier", "COMPTE_DESACTIVE", () => db.query("select public.add_to_cart($1, 1)", [vComptoir])));
+
 // --- Bilan ---------------------------------------------------------------------------
 console.log(`\n${passed} vérifications réussies, ${failures.length} échec(s).`);
 for (const f of failures) console.log("  ÉCHEC :", f);

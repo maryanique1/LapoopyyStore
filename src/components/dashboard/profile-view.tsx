@@ -3,6 +3,7 @@ import { KeyRound, LogOut, Mail, MessageCircle } from "lucide-react";
 import { signOut } from "@/lib/auth/actions";
 import { isAdminRole, ROLE_LABEL, type CurrentUser } from "@/lib/auth/session";
 import { formatPhone } from "@/lib/phone";
+import { DeleteAccount } from "./delete-account";
 import { ProfileForm } from "./profile-form";
 import { Avatar, Card, PageHeader, Pill } from "./ui";
 
@@ -86,6 +87,11 @@ export function ProfileView({ user }: { user: CurrentUser }) {
               </button>
             </form>
           </Card>
+          {!staff && (
+            <Card title="Supprimer mon compte">
+              <DeleteAccount />
+            </Card>
+          )}
         </div>
       </div>
     </>

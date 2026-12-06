@@ -249,3 +249,35 @@ export async function signOut() {
   await supabase.auth.signOut();
   redirect("/");
 }
+
+// --- Suppression du compte (client) ------------------------------------------
+
+const DELETE_ERRORS: Record<string, string> = {
+  COMMANDE_EN_COURS:
+    "Vous avez une commande en cours : vous pourrez supprimer votre compte une fois qu'elle sera terminée ou annulée. Besoin d'aide ? Écrivez-nous sur WhatsApp.",
+  RESERVE_CLIENT: "Un compte de l'équipe ne se supprime pas ici.",
+  COMPTE_DESACTIVE: "Ce compte est déjà fermé.",
+};
+
+/**
+ * Le client supprime son compte : refusé tant qu'une commande est en cours. Le compte est fermé (plus de connexion)
+ * mais la boutique garde ses informations et ses commandes ; elle peut le rouvrir à sa demande.
+ */
+export async function deleteMyAccount(_prev: FormState, formData: FormData): Promise<FormState> {
+  const user = await getCurrentUser();
+  if (!user) redirect("/connexion?suite=/compte/profil");
+  if (formData.get("confirmation") !== "on") return { error: "Cochez la case pour confirmer la suppression." };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("delete_my_account");
+  if (error) {
+    const code = Object.keys(DELETE_ERRORS).find((k) => error.message.includes(k));
+    if (!code) console.error("[compte] suppression :", error.message);
+    return { error: code ? DELETE_ERRORS[code] : GENERIC_ERROR };
+  }
+  // Coupe aussi la connexion côté Supabase Auth (mot de passe, Google, liens par email).
+  const { error: banError } = await createAdminClient().auth.admin.updateUserById(user.id, { ban_duration: "876000h" });
+  if (banError) console.error("[compte] suppression, blocage :", banError.message);
+  await supabase.auth.signOut();
+  redirect("/connexion?compte=supprime");
+}

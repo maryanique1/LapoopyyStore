@@ -33,9 +33,11 @@ async function LoginLoader({ searchParams }: Pick<PageProps<"/connexion">, "sear
       ? "Ce lien a expiré ou a déjà servi. Si vous veniez de créer votre compte, connectez-vous ; sinon, demandez un nouveau lien avec « Mot de passe oublié »."
       : params.google === "annule" || params.google === "erreur"
         ? "La connexion avec Google n'a pas abouti. Réessayez, ou connectez-vous avec votre email."
-        : params.compte === "desactive" || blocked
-          ? "Ce compte est désactivé. Écrivez-nous sur WhatsApp."
-          : undefined;
+        : params.compte === "supprime"
+          ? "Votre compte est supprimé. La boutique garde la trace de vos commandes passées ; pour rouvrir le compte, écrivez-nous sur WhatsApp."
+          : params.compte === "desactive" || blocked
+            ? "Ce compte est désactivé ou fermé. Écrivez-nous sur WhatsApp."
+            : undefined;
   return (
     <>
       {(await isGoogleEnabled()) && <GoogleSignIn suite={suite ?? ""} />}

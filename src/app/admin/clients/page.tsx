@@ -22,6 +22,7 @@ type ClientRow = {
   whatsapp_opt_in: boolean;
   delivery_area: string | null;
   is_active: boolean;
+  deleted_at: string | null;
   created_at: string;
   orders: { count: number }[];
 };
@@ -43,7 +44,7 @@ async function ClientsView({ searchParams }: Pick<PageProps<"/admin/clients">, "
   const supabase = await createClient();
   let query = supabase
     .from("profiles")
-    .select("id, full_name, email, whatsapp_phone, whatsapp_opt_in, delivery_area, is_active, created_at, orders!orders_user_id_fkey(count)", {
+    .select("id, full_name, email, whatsapp_phone, whatsapp_opt_in, delivery_area, is_active, deleted_at, created_at, orders!orders_user_id_fkey(count)", {
       count: "exact",
     })
     .eq("role", "client")
@@ -119,8 +120,10 @@ async function ClientsView({ searchParams }: Pick<PageProps<"/admin/clients">, "
                       <Avatar name={name} size="sm" />
                       <span className="min-w-0">
                         <span className="block max-w-52 truncate font-bold text-encre">
-                          {name} {!c.is_active && <Pill tone="neutre">Désactivé</Pill>}
+                          {name}{" "}
+                          {c.deleted_at ? <Pill tone="rose">Compte supprimé</Pill> : !c.is_active && <Pill tone="neutre">Désactivé</Pill>}
                         </span>
+                        {c.deleted_at && <span className="block text-xs text-rose-fonce">Supprimé par le client le {formatDate(c.deleted_at)}</span>}
                         <span className="block max-w-52 truncate text-xs text-gris">{c.email}</span>
                       </span>
                     </span>
@@ -146,7 +149,7 @@ async function ClientsView({ searchParams }: Pick<PageProps<"/admin/clients">, "
                         <span className="sr-only">WhatsApp</span>
                       </a>
                     )}
-                    <ClientToggle id={c.id} name={name} active={c.is_active} q={q} />
+                    <ClientToggle id={c.id} name={name} active={c.is_active} deleted={Boolean(c.deleted_at)} q={q} />
                     </span>
                   </td>
                 </tr>

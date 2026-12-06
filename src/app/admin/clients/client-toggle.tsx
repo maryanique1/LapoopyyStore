@@ -18,15 +18,17 @@ function Button({ active }: { active: boolean }) {
   );
 }
 
-/** Bouton « Désactiver » / « Réactiver » d'un client, avec confirmation. */
-export function ClientToggle({ id, name, active, q }: { id: string; name: string; active: boolean; q: string }) {
+/** Bouton « Désactiver » / « Réactiver » d'un client, avec confirmation. Réactiver un compte supprimé le rouvre. */
+export function ClientToggle({ id, name, active, deleted, q }: { id: string; name: string; active: boolean; deleted: boolean; q: string }) {
   return (
     <form
       action={setClientActive}
       onSubmit={(e) => {
         const message = active
           ? `Désactiver le compte de ${name} ?\n\nIl ne pourra plus se connecter ni commander. Ses commandes restent. Vous pourrez le réactiver.`
-          : `Réactiver le compte de ${name} ?`;
+          : deleted
+            ? `Rouvrir le compte de ${name} ? Il l'a supprimé lui-même : ne le faites qu'à sa demande.`
+            : `Réactiver le compte de ${name} ?`;
         if (!window.confirm(message)) e.preventDefault();
       }}
     >
