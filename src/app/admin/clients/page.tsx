@@ -4,11 +4,13 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { MessageCircle, Search, Users } from "lucide-react";
 import { PageSkeleton } from "@/components/dashboard/skeleton";
+import { FormMessage } from "@/components/forms";
 import { Avatar, Card, EmptyState, PageHeader, Pill, Table, td } from "@/components/dashboard/ui";
 import { requireAdmin } from "@/lib/auth/session";
 import { formatDate, formatNumber, whatsappLink } from "@/lib/format";
 import { formatPhone } from "@/lib/phone";
 import { createClient } from "@/lib/supabase/server";
+import { ClientToggle } from "./client-toggle";
 
 export const metadata: Metadata = { title: "Clients" };
 
@@ -60,6 +62,12 @@ async function ClientsView({ searchParams }: Pick<PageProps<"/admin/clients">, "
   return (
     <>
       <PageHeader title="Clients" subtitle="Les comptes clients et leur nombre de commandes, les plus récents en premier." />
+
+      {params.erreur === "1" && (
+        <div className="mb-6">
+          <FormMessage error="Le compte n'a pas pu être modifié : rien n'a changé. Réessayez." />
+        </div>
+      )}
 
       <Card
         title={q ? `Recherche « ${q} »` : "Tous les clients"}
@@ -125,6 +133,7 @@ async function ClientsView({ searchParams }: Pick<PageProps<"/admin/clients">, "
                   <td className={`${td} whitespace-nowrap text-gris`}>{formatDate(c.created_at)}</td>
                   <td className={`${td} font-extrabold tabular-nums`}>{orders}</td>
                   <td className={td}>
+                    <span className="flex items-center justify-end gap-2">
                     {c.whatsapp_phone && (
                       <a
                         href={whatsappLink(c.whatsapp_phone, `Bonjour ${c.full_name}, c'est Lapoopyy Store.`)}
@@ -137,6 +146,8 @@ async function ClientsView({ searchParams }: Pick<PageProps<"/admin/clients">, "
                         <span className="sr-only">WhatsApp</span>
                       </a>
                     )}
+                    <ClientToggle id={c.id} name={name} active={c.is_active} q={q} />
+                    </span>
                   </td>
                 </tr>
               );
