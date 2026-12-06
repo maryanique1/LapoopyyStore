@@ -6,8 +6,9 @@ import { logAdmin } from "@/lib/admin-log";
 import { GENERIC_ERROR } from "@/lib/auth/errors";
 import type { FormState } from "@/lib/auth/form-state";
 import { getCurrentUser, isAdminRole, type CurrentUser } from "@/lib/auth/session";
-import { AUDIENCES, findCategory, miniPath, PRODUCTS_BUCKET, randomCode, slugify, type ProductStatus } from "@/lib/catalogue";
+import { AUDIENCES, findCategory, randomCode, slugify, type ProductStatus } from "@/lib/catalogue";
 import { UUID_RE } from "@/lib/order-errors";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
@@ -24,6 +25,7 @@ async function categoryId(supabase: Supabase, slug: string) {
 const NOT_ALLOWED = "Action réservée à l'équipe de la boutique.";
 const NOT_FOUND = "Article introuvable : il a peut-être été supprimé. Rechargez la page.";
 const VARIANT_NOT_FOUND = "Exemplaire introuvable : il a peut-être été supprimé. Rechargez la page.";
+const SUPER_ADMIN_ONLY = "Seul le super admin peut supprimer.";
 
 async function staff(): Promise<CurrentUser | null> {
   const user = await getCurrentUser();
@@ -166,7 +168,8 @@ export async function createProduct(_prev: FormState, formData: FormData): Promi
     .insert(variants.map((v, i) => ({ ...v, product_id: productId, reference: variantReference(), position: i })));
   if (vError) {
     console.error("[articles] exemplaires :", vError.message);
-    await supabase.from("products").delete().eq("id", productId);
+    // Brouillon vide qui vient d'être créé : on l'efface (la base refuse toute suppression à l'équipe).
+    await createAdminClient().from("products").delete().eq("id", productId);
     return { error: GENERIC_ERROR, values };
   }
 
@@ -224,8 +227,10 @@ export async function setProductStatus(_prev: FormState, formData: FormData): Pr
     if (missing.length) return { error: `Pour mettre l'article en ligne, il manque ${missing.join(", ")}.` };
   }
 
-  const { data, error } = await supabase.from("products").update({ status }).eq("id", id).select("name").maybeSingle();
-  if (error || !data) return { error: GENERIC_ERROR };
+  // Un article supprimé ne change plus de statut (il faut d'abord le restaurer).
+  const { data, error } = await supabase.from("products").update({ status }).eq("id", id).is("deleted_at", null).select("name").maybeSingle();
+  if (error) return { error: GENERIC_ERROR };
+  if (!data) return { error: NOT_FOUND };
   const action = { publiee: "piece_publiee", brouillon: "piece_brouillon", archivee: "piece_archivee" }[status];
   await logAdmin(actor, action, "product", id, { nom: data.name });
   refresh();
@@ -234,58 +239,56 @@ export async function setProductStatus(_prev: FormState, formData: FormData): Pr
   };
 }
 
-/** Commandes pas encore terminées : leurs articles ne peuvent pas être supprimés. */
-const ORDERS_IN_PROGRESS = ["a_contacter", "paiement_a_verifier", "payee", "prete", "en_livraison"];
-
 /**
- * Supprime définitivement un ou plusieurs articles (champ `id`, répété) : exemplaires, photos (base et fichiers),
- * mouvements de stock, paniers. Les commandes passées gardent leur copie (nom, référence, taille, prix).
- * Un article présent dans une commande en cours est gardé. Depuis la fiche (`depuis=fiche`), retour à la liste.
+ * Supprime un ou plusieurs articles (champ `id`, répété) : réservé au super admin. La suppression est « douce » :
+ * l'article quitte le site, les listes et les paniers, mais reste en base (commandes, ventes, journal) et peut être
+ * restauré depuis le filtre « Supprimés ». Un article présent dans une commande en cours est gardé.
+ * Depuis la fiche (`depuis=fiche`), retour à la liste.
  */
 export async function deleteProducts(_prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await staff();
-  if (!actor) return { error: NOT_ALLOWED };
+  if (actor?.role !== "super_admin") return { error: SUPER_ADMIN_ONLY };
   const ids = [...new Set(formData.getAll("id").map(String))].filter((id) => UUID_RE.test(id));
   if (ids.length === 0) return { error: "Cochez au moins un article." };
   const supabase = await createClient();
 
-  const [{ data: products, error }, { data: busy, error: busyError }] = await Promise.all([
-    supabase.from("products").select("id, name, hanger_image_path, product_images(path)").in("id", ids),
-    supabase.from("order_items").select("product_id, orders!inner(status)").in("product_id", ids).in("orders.status", ORDERS_IN_PROGRESS),
+  const [{ data, error }, { data: names }] = await Promise.all([
+    supabase.rpc("soft_delete_products", { p_ids: ids }),
+    supabase.from("products").select("id, name").in("id", ids),
   ]);
-  if (error || busyError || !products) {
-    console.error("[articles] suppression :", (error ?? busyError)?.message);
-    return { error: GENERIC_ERROR };
+  if (error) {
+    console.error("[articles] suppression :", error.message);
+    return { error: error.message.includes("RESERVE_SUPER_ADMIN") ? SUPER_ADMIN_ONLY : GENERIC_ERROR };
   }
-  const blocked = new Set((busy ?? []).map((r) => r.product_id as string));
-  const kept = products.filter((p) => blocked.has(p.id));
-  const doomed = products.filter((p) => !blocked.has(p.id));
-
-  if (doomed.length) {
-    const { error: dError } = await supabase.from("products").delete().in("id", doomed.map((p) => p.id));
-    if (dError) {
-      console.error("[articles] suppression :", dError.message);
-      return { error: GENERIC_ERROR };
-    }
-    // Les fichiers des photos (grande et miniature) : une erreur ici ne fait que laisser des fichiers orphelins.
-    const files = doomed.flatMap((p) => [p.hanger_image_path, ...p.product_images.map((i: { path: string }) => i.path)].filter((x): x is string => Boolean(x)));
-    if (files.length) {
-      const { error: sError } = await supabase.storage.from(PRODUCTS_BUCKET).remove(files.flatMap((f) => [f, miniPath(f)]));
-      if (sError) console.error("[articles] fichiers des photos :", sError.message);
-    }
-    await Promise.all(doomed.map((p) => logAdmin(actor, "piece_supprimee", "product", p.id, { nom: p.name })));
-  }
+  const result = data as { supprimes: string[]; gardes: string[] };
+  const nameOf = new Map((names ?? []).map((p) => [p.id as string, p.name as string]));
+  const kept = result.gardes.map((id) => nameOf.get(id) ?? "article");
+  const done = result.supprimes.length;
 
   const keptText = kept.length
     ? `${kept.length > 1 ? "Ces articles sont" : "Cet article est"} dans une commande en cours, ${kept.length > 1 ? "ils sont gardés" : "il est gardé"} : ${kept
-        .map((p) => `« ${p.name} »`)
-        .join(", ")}. Archivez-${kept.length > 1 ? "les" : "le"} plutôt.`
+        .map((n) => `« ${n} »`)
+        .join(", ")}. Réessayez une fois la commande terminée.`
     : "";
-  if (doomed.length === 0) return { error: keptText || "Article introuvable." };
+  if (done === 0) return { error: keptText || "Article introuvable ou déjà supprimé." };
   if (formData.get("depuis") === "fiche") redirect("/admin/pieces?supprime=1");
   refresh();
-  const done = doomed.length > 1 ? `${doomed.length} articles supprimés.` : "Article supprimé.";
-  return keptText ? { error: `${done} ${keptText}` } : { success: done };
+  const doneText = done > 1 ? `${done} articles supprimés.` : "Article supprimé.";
+  return keptText ? { error: `${doneText} ${keptText}` } : { success: `${doneText} Retrouvez-les dans « Supprimés ».` };
+}
+
+/** Restaure un article supprimé (super admin) : il revient en brouillon, à remettre en ligne. */
+export async function restoreProduct(formData: FormData) {
+  const id = text(formData, "id");
+  const actor = await staff();
+  if (actor?.role !== "super_admin" || !UUID_RE.test(id)) redirect("/admin/pieces?statut=supprimes&erreur=1");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("restore_product", { p_id: id });
+  if (error) {
+    console.error("[articles] restauration :", error.message);
+    redirect("/admin/pieces?statut=supprimes&erreur=1");
+  }
+  redirect(`/admin/pieces/${id}?restaure=1`);
 }
 
 // --- Exemplaires -----------------------------------------------------------------------------------
@@ -365,18 +368,39 @@ export async function updateVariant(_prev: FormState, formData: FormData): Promi
   return { success: "Exemplaire enregistré." };
 }
 
+const VARIANT_DELETE_ERRORS: Record<string, string> = {
+  COMMANDE_EN_COURS: "Cet exemplaire est dans une commande en cours : attendez qu'elle soit terminée, ou mettez son stock à 0.",
+  PAIEMENT_EN_COURS: "Un client paie cet exemplaire en ce moment : réessayez dans quelques minutes.",
+  PIECE_INTROUVABLE: VARIANT_NOT_FOUND,
+  RESERVE_SUPER_ADMIN: "Seul le super admin peut supprimer.",
+};
+
+/** Supprime un exemplaire (super admin) : son stock passe à 0 et il disparaît du site, mais reste en base. */
 export async function deleteVariant(_prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await staff();
-  if (!actor) return { error: NOT_ALLOWED };
+  if (actor?.role !== "super_admin") return { error: SUPER_ADMIN_ONLY };
   const id = text(formData, "id");
   if (!UUID_RE.test(id)) return { error: VARIANT_NOT_FOUND };
   const supabase = await createClient();
-  // Un exemplaire déjà commandé reste en base (historique des commandes, paiements en cours).
-  const { count } = await supabase.from("order_items").select("id", { count: "exact", head: true }).eq("variant_id", id);
-  if (count) return { error: "Cet exemplaire figure dans une commande : mettez son stock à 0 plutôt que de le supprimer." };
-  const { data, error } = await supabase.from("product_variants").delete().eq("id", id).select("reference").maybeSingle();
-  if (error) return { error: GENERIC_ERROR };
-  await logAdmin(actor, "exemplaire_supprime", "variant", id, data ?? undefined);
+  const { error } = await supabase.rpc("soft_delete_variant", { p_variant: id });
+  if (error) {
+    const code = Object.keys(VARIANT_DELETE_ERRORS).find((k) => error.message.includes(k));
+    if (!code) console.error("[exemplaires] suppression :", error.message);
+    return { error: code ? VARIANT_DELETE_ERRORS[code] : GENERIC_ERROR };
+  }
   refresh();
   return { success: "Exemplaire supprimé." };
+}
+
+/** Restaure un exemplaire supprimé (super admin), sans stock : à remettre ensuite. */
+export async function restoreVariant(formData: FormData) {
+  const id = text(formData, "id");
+  const productId = text(formData, "product_id");
+  const page = UUID_RE.test(productId) ? `/admin/pieces/${productId}` : "/admin/pieces";
+  const actor = await staff();
+  if (actor?.role !== "super_admin" || !UUID_RE.test(id)) redirect(`${page}?erreur=1`);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("restore_variant", { p_variant: id });
+  if (error) console.error("[exemplaires] restauration :", error.message);
+  redirect(error ? `${page}?erreur=1` : page);
 }

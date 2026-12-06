@@ -7,8 +7,9 @@ import { PageSkeleton } from "@/components/dashboard/skeleton";
 import { ButtonLink, Card, PageHeader, Pill } from "@/components/dashboard/ui";
 import { requireAdmin } from "@/lib/auth/session";
 import { AUDIENCE_LABEL, PRODUCT_STATUS, findCategory, type ProductStatus } from "@/lib/catalogue";
-import { formatFcfa } from "@/lib/format";
+import { formatDateTime, formatFcfa } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
+import { restoreProduct } from "../actions";
 import { DeleteProductButton } from "../_components/delete-products";
 import { PhotoManager } from "../_components/photo-manager";
 import { ProductForm } from "../_components/product-form";
@@ -31,8 +32,10 @@ type Product = {
   description: string;
   hanger_image_path: string | null;
   status: ProductStatus;
+  deleted_at: string | null;
+  deleter: { full_name: string } | null;
   categories: { slug: string } | null;
-  product_variants: (VariantRow & { position: number })[];
+  product_variants: (VariantRow & { position: number; deleted_at: string | null })[];
   product_images: { id: string; kind: "detail" | "vue_360"; path: string; position: number }[];
 };
 
@@ -46,22 +49,26 @@ export default function ArticleAdminPage({ params, searchParams }: PageProps<"/a
 
 async function ArticleView({ params, searchParams }: Pick<PageProps<"/admin/pieces/[id]">, "params" | "searchParams">) {
   const { id } = await params;
-  await requireAdmin(`/admin/pieces/${id}`);
+  const me = await requireAdmin(`/admin/pieces/${id}`);
+  const isSuper = me.role === "super_admin";
   if (!UUID_RE.test(id)) notFound();
-  const { nouvelle } = await searchParams;
+  const { nouvelle, restaure, erreur } = await searchParams;
 
   const supabase = await createClient();
   const { data } = await supabase
     .from("products")
     .select(
-      "id, name, slug, audience, price, compare_at_price, price_on_request, featured, brand, description, hanger_image_path, status, categories(slug), product_variants(id, reference, size, age_range, measurements, stock_qty, position), product_images(id, kind, path, position)",
+      "id, name, slug, audience, price, compare_at_price, price_on_request, featured, brand, description, hanger_image_path, status, deleted_at, deleter:profiles!products_deleted_by_fkey(full_name), categories(slug), product_variants(id, reference, size, age_range, measurements, stock_qty, position, deleted_at), product_images(id, kind, path, position)",
     )
     .eq("id", id)
     .maybeSingle();
   const p = data as unknown as Product | null;
   if (!p) notFound();
 
-  const variants = [...p.product_variants].sort((a, b) => a.position - b.position);
+  const sorted = [...p.product_variants].sort((a, b) => a.position - b.position);
+  const variants = sorted.filter((v) => !v.deleted_at);
+  // Exemplaires supprimés : gardés en base, montrés au super admin seul (avec « Restaurer »).
+  const deletedVariants = isSuper ? sorted.filter((v) => v.deleted_at) : [];
   const images = [...p.product_images].sort((a, b) => a.position - b.position);
   const details = images.filter((i) => i.kind === "detail");
   const frames = images.filter((i) => i.kind === "vue_360");
@@ -92,7 +99,7 @@ async function ArticleView({ params, searchParams }: Pick<PageProps<"/admin/piec
         title={p.name}
         subtitle={
           <span className="flex flex-wrap items-center gap-2">
-            <Pill tone={st.tone}>{st.label}</Pill>
+            {p.deleted_at ? <Pill tone="neutre">Supprimé</Pill> : <Pill tone={st.tone}>{st.label}</Pill>}
             <span>{[category?.label, AUDIENCE_LABEL[p.audience], p.brand].filter(Boolean).join(" · ")}</span>
           </span>
         }
@@ -104,6 +111,33 @@ async function ArticleView({ params, searchParams }: Pick<PageProps<"/admin/piec
           ) : undefined
         }
       />
+
+      {p.deleted_at && (
+        <div role="status" className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-creme px-5 py-4 ring-1 ring-ligne">
+          <p className="font-semibold text-encre">
+            Article supprimé le {formatDateTime(p.deleted_at)}
+            {p.deleter?.full_name ? ` par ${p.deleter.full_name}` : ""}. Il n&apos;est plus sur le site, mais reste en base.
+          </p>
+          {isSuper && (
+            <form action={restoreProduct}>
+              <input type="hidden" name="id" value={p.id} />
+              <button type="submit" className="rounded-full bg-jaune px-5 py-2.5 text-sm font-extrabold text-encre shadow-sm transition hover:brightness-95">
+                Restaurer l&apos;article
+              </button>
+            </form>
+          )}
+        </div>
+      )}
+      {restaure === "1" && !p.deleted_at && (
+        <p role="status" className="mb-6 rounded-2xl bg-vert-pale px-5 py-4 font-semibold text-vert-fonce">
+          Article restauré, en brouillon : vérifiez-le, puis remettez-le en ligne.
+        </p>
+      )}
+      {erreur === "1" && (
+        <p role="alert" className="mb-6 rounded-2xl bg-rose-pale px-5 py-4 font-semibold text-rose-fonce">
+          L&apos;opération n&apos;a pas abouti : rien n&apos;a changé. Rechargez la page et réessayez.
+        </p>
+      )}
 
       {nouvelle === "1" && p.status === "brouillon" && (
         <p role="status" className="mb-6 rounded-2xl bg-vert-pale px-5 py-4 font-semibold text-vert-fonce">
@@ -140,13 +174,15 @@ async function ArticleView({ params, searchParams }: Pick<PageProps<"/admin/piec
                 </li>
               ))}
             </ul>
-            <StatusButtons productId={p.id} status={p.status} />
-            <div className="mt-5 border-t border-ligne pt-5">
-              <DeleteProductButton productId={p.id} name={p.name} />
-            </div>
+            {!p.deleted_at && <StatusButtons productId={p.id} status={p.status} />}
+            {isSuper && !p.deleted_at && (
+              <div className="mt-5 border-t border-ligne pt-5">
+                <DeleteProductButton productId={p.id} name={p.name} />
+              </div>
+            )}
           </Card>
           <Card title="Exemplaires" subtitle="Une carte par taille ; le stock baisse tout seul à chaque vente">
-            <VariantsManager productId={p.id} variants={variants} />
+            <VariantsManager productId={p.id} variants={variants} canDelete={isSuper} deleted={deletedVariants} />
           </Card>
         </div>
       </div>

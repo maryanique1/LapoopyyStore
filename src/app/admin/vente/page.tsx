@@ -61,8 +61,8 @@ async function ShopSaleView({ searchParams }: Pick<PageProps<"/admin/vente">, "s
   // Par la référence de l'étiquette ou par le nom : les deux recherches, réunies.
   const pattern = `%${q.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
   const [byRef, byName, salesRes] = await Promise.all([
-    q ? supabase.from("product_variants").select(FOUND_FIELDS).neq("products.status", "archivee").ilike("reference", pattern).limit(20) : null,
-    q ? supabase.from("product_variants").select(FOUND_FIELDS).neq("products.status", "archivee").ilike("products.name", pattern).limit(20) : null,
+    q ? supabase.from("product_variants").select(FOUND_FIELDS).neq("products.status", "archivee").is("deleted_at", null).ilike("reference", pattern).limit(20) : null,
+    q ? supabase.from("product_variants").select(FOUND_FIELDS).neq("products.status", "archivee").is("deleted_at", null).ilike("products.name", pattern).limit(20) : null,
     supabase
       .from("stock_movements")
       .select("id, quantity, unit_price, note, created_at, product_variants(reference, products(name)), actor:profiles(full_name)")

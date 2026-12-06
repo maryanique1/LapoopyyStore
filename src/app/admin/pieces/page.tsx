@@ -9,6 +9,7 @@ import { AUDIENCE_LABEL, PRODUCT_STATUS, photoMiniUrl, type ProductStatus } from
 import { formatDate, formatFcfa, formatNumber } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { DeleteSelection, SelectAll } from "./_components/delete-products";
+import { restoreProduct } from "./actions";
 
 export const metadata: Metadata = { title: "Articles" };
 
@@ -27,6 +28,8 @@ type ProductRow = {
   status: ProductStatus;
   updated_at: string;
   hanger_image_path: string | null;
+  deleted_at: string | null;
+  deleter: { full_name: string } | null;
   product_variants: { stock_qty: number; size: string | null; age_range: string | null }[];
   product_images: { path: string; kind: string; position: number }[];
 };
@@ -37,6 +40,8 @@ const FILTERS = [
   { value: "brouillon", label: "Brouillons" },
   { value: "archivee", label: "Archivés" },
 ] as const;
+/** Filtre du super admin : les articles supprimés, gardés en base. */
+const DELETED = { value: "supprimes", label: "Supprimés" } as const;
 
 export default function ArticlesPage({ searchParams }: PageProps<"/admin/pieces">) {
   return (
@@ -47,26 +52,37 @@ export default function ArticlesPage({ searchParams }: PageProps<"/admin/pieces"
 }
 
 async function ArticlesView({ searchParams }: Pick<PageProps<"/admin/pieces">, "searchParams">) {
-  await requireAdmin("/admin/pieces");
+  const me = await requireAdmin("/admin/pieces");
+  const isSuper = me.role === "super_admin";
   const params = await searchParams;
-  const filter = FILTERS.find((f) => f.value === params.statut)?.value ?? "";
+  const filters = isSuper ? [...FILTERS, DELETED] : FILTERS;
+  const filter: string = filters.find((f) => f.value === params.statut)?.value ?? "";
+  const trash = filter === DELETED.value;
 
   const supabase = await createClient();
   let query = supabase
     .from("products")
     .select(
-      "id, name, brand, price, compare_at_price, price_on_request, featured, audience, status, updated_at, hanger_image_path, product_variants(stock_qty, size, age_range), product_images(path, kind, position)",
+      "id, name, brand, price, compare_at_price, price_on_request, featured, audience, status, updated_at, hanger_image_path, deleted_at, deleter:profiles!products_deleted_by_fkey(full_name), product_variants(stock_qty, size, age_range), product_images(path, kind, position)",
     )
-    .order("updated_at", { ascending: false })
+    .is("product_variants.deleted_at", null)
+    .order(trash ? "deleted_at" : "updated_at", { ascending: false })
     .limit(500);
-  query = filter ? query.eq("status", filter) : query.neq("status", "archivee");
+  if (trash) query = query.not("deleted_at", "is", null);
+  else query = (filter ? query.eq("status", filter) : query.neq("status", "archivee")).is("deleted_at", null);
 
-  const [productsRes, countsRes] = await Promise.all([query, supabase.from("products").select("status")]);
+  const [productsRes, countsRes] = await Promise.all([query, supabase.from("products").select("status, deleted_at")]);
   if (productsRes.error) throw new Error(`Articles : ${productsRes.error.message}`);
+  if (countsRes.error) throw new Error(`Articles : ${countsRes.error.message}`);
   const products = (productsRes.data ?? []) as unknown as ProductRow[];
   const counts = { publiee: 0, brouillon: 0, archivee: 0 } as Record<ProductStatus, number>;
-  for (const r of countsRes.data ?? []) counts[r.status as ProductStatus]++;
-  const countOf = (f: string) => (f ? counts[f as ProductStatus] : counts.publiee + counts.brouillon);
+  let deletedCount = 0;
+  for (const r of countsRes.data ?? []) {
+    if (r.deleted_at) deletedCount++;
+    else counts[r.status as ProductStatus]++;
+  }
+  const countOf = (f: string) => (f === DELETED.value ? deletedCount : f ? counts[f as ProductStatus] : counts.publiee + counts.brouillon);
+  const selectable = isSuper && !trash;
 
   return (
     <>
@@ -83,16 +99,25 @@ async function ArticlesView({ searchParams }: Pick<PageProps<"/admin/pieces">, "
       <div>
         {params.supprime === "1" && (
           <p role="status" className="mb-6 rounded-2xl bg-vert-pale px-5 py-4 font-semibold text-vert-fonce">
-            Article supprimé.
+            Article supprimé. Il reste en base : retrouvez-le dans « Supprimés ».
+          </p>
+        )}
+        {params.erreur === "1" && (
+          <p role="alert" className="mb-6 rounded-2xl bg-rose-pale px-5 py-4 font-semibold text-rose-fonce">
+            L&apos;opération n&apos;a pas abouti : rien n&apos;a changé. Rechargez la page et réessayez.
           </p>
         )}
         <Card
           title="Catalogue"
-          subtitle="Les derniers modifiés en premier ; un clic ouvre la fiche de l'article, les cases servent à supprimer"
-          action={<DeleteSelection formId={SELECTION} />}
+          subtitle={
+            trash
+              ? "Articles supprimés : ils ne sont plus sur le site mais restent en base. « Restaurer » les remet en brouillon."
+              : `Les derniers modifiés en premier ; un clic ouvre la fiche de l'article${selectable ? ", les cases servent à supprimer" : ""}`
+          }
+          action={selectable ? <DeleteSelection formId={SELECTION} /> : undefined}
         >
           <nav aria-label="Filtrer les articles" className="-mt-1 mb-4 flex gap-2 overflow-x-auto pb-1">
-            {FILTERS.map((f) => {
+            {filters.map((f) => {
               const active = f.value === filter;
               return (
                 <Link
@@ -112,7 +137,9 @@ async function ArticlesView({ searchParams }: Pick<PageProps<"/admin/pieces">, "
 
           {products.length === 0 ? (
             <EmptyState icon={<Shirt />} tone="rose" title={filter ? "Aucun article ici" : "Le catalogue est vide"}>
-              {filter ? (
+              {trash ? (
+                "Aucun article supprimé."
+              ) : filter ? (
                 "Aucun article avec ce statut pour l'instant."
               ) : (
                 <>
@@ -125,7 +152,10 @@ async function ArticlesView({ searchParams }: Pick<PageProps<"/admin/pieces">, "
               )}
             </EmptyState>
           ) : (
-            <Table head={[<SelectAll key="tout" formId={SELECTION} />, "Article", "Prix", "Exemplaires", "Statut", "Modifié"]} caption="Articles">
+            <Table
+              head={[...(selectable ? [<SelectAll key="tout" formId={SELECTION} />] : []), "Article", "Prix", "Exemplaires", "Statut", trash ? "Supprimé" : "Modifié"]}
+              caption="Articles"
+            >
               {products.map((p) => {
                 const stock = p.product_variants.reduce((a, v) => a + v.stock_qty, 0);
                 const sizes = p.product_variants.map((v) => v.size || v.age_range).filter(Boolean);
@@ -135,16 +165,18 @@ async function ArticlesView({ searchParams }: Pick<PageProps<"/admin/pieces">, "
                   [...p.product_images].sort((a, b) => (a.kind === b.kind ? a.position - b.position : a.kind === "detail" ? -1 : 1))[0]?.path;
                 return (
                   <tr key={p.id} className="relative hover:bg-creme/60">
-                    <td className={`${td} relative z-10 w-px`}>
-                      <input
-                        type="checkbox"
-                        name="id"
-                        value={p.id}
-                        form={SELECTION}
-                        aria-label={`Cocher « ${p.name} »`}
-                        className="size-4 cursor-pointer accent-rose-fonce"
-                      />
-                    </td>
+                    {selectable && (
+                      <td className={`${td} relative z-10 w-px`}>
+                        <input
+                          type="checkbox"
+                          name="id"
+                          value={p.id}
+                          form={SELECTION}
+                          aria-label={`Cocher « ${p.name} »`}
+                          className="size-4 cursor-pointer accent-rose-fonce"
+                        />
+                      </td>
+                    )}
                     <td className={td}>
                       <div className="flex items-center gap-3">
                         <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-xl bg-creme ring-1 ring-ligne">
@@ -172,10 +204,21 @@ async function ArticlesView({ searchParams }: Pick<PageProps<"/admin/pieces">, "
                       <span className={`font-extrabold tabular-nums ${stock === 0 ? "text-rose-fonce" : ""}`}>{stock === 0 ? "Épuisé" : `${stock} en stock`}</span>
                       {sizes.length > 0 && <span className="block max-w-40 truncate text-xs text-gris">{sizes.join(", ")}</span>}
                     </td>
-                    <td className={td}>
-                      <Pill tone={st.tone}>{st.label}</Pill>
-                    </td>
-                    <td className={`${td} whitespace-nowrap text-gris`}>{formatDate(p.updated_at)}</td>
+                    <td className={td}>{p.deleted_at ? <Pill tone="neutre">Supprimé</Pill> : <Pill tone={st.tone}>{st.label}</Pill>}</td>
+                    {p.deleted_at ? (
+                      <td className={`${td} relative z-10 text-gris`}>
+                        <span className="block whitespace-nowrap">{formatDate(p.deleted_at)}</span>
+                        {p.deleter?.full_name && <span className="block text-xs">par {p.deleter.full_name}</span>}
+                        <form action={restoreProduct} className="mt-1">
+                          <input type="hidden" name="id" value={p.id} />
+                          <button type="submit" className="text-sm font-extrabold text-ciel-fonce hover:underline">
+                            Restaurer
+                          </button>
+                        </form>
+                      </td>
+                    ) : (
+                      <td className={`${td} whitespace-nowrap text-gris`}>{formatDate(p.updated_at)}</td>
+                    )}
                   </tr>
                 );
               })}

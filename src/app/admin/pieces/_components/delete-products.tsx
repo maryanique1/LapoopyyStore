@@ -6,9 +6,10 @@ import { FormMessage } from "@/components/forms";
 import { initialFormState } from "@/lib/auth/form-state";
 import { deleteProducts } from "../actions";
 
-const IRREVERSIBLE = "Ses exemplaires et ses photos seront effacés. Les commandes passées gardent leur copie. Cette action est irréversible.";
+const SOFT = "Il quitte le site, les listes et les paniers, mais reste en base (commandes, ventes, journal) : vous pourrez le restaurer depuis « Supprimés ».";
+const SOFT_MANY = "Ils quittent le site, les listes et les paniers, mais restent en base (commandes, ventes, journal) : vous pourrez les restaurer depuis « Supprimés ».";
 
-/** Fiche d'un article : suppression définitive, après confirmation ; retour à la liste ensuite. */
+/** Fiche d'un article (super admin) : suppression, après confirmation ; retour à la liste ensuite. */
 export function DeleteProductButton({ productId, name }: { productId: string; name: string }) {
   const [state, action, pending] = useActionState(deleteProducts, initialFormState);
   return (
@@ -20,7 +21,7 @@ export function DeleteProductButton({ productId, name }: { productId: string; na
         type="submit"
         disabled={pending}
         onClick={(e) => {
-          if (!window.confirm(`Supprimer définitivement « ${name} » ?\n\n${IRREVERSIBLE}`)) e.preventDefault();
+          if (!window.confirm(`Supprimer « ${name} » ?\n\n${SOFT}`)) e.preventDefault();
         }}
         className="inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-extrabold text-rose-fonce ring-1 ring-rose/40 transition hover:bg-rose-pale disabled:opacity-60"
       >
@@ -36,7 +37,7 @@ function checkedBoxes(formId: string) {
   return [...document.querySelectorAll<HTMLInputElement>(`input[type=checkbox][name=id][form="${formId}"]`)];
 }
 
-/** Liste des articles : supprime d'un coup les articles cochés. N'apparaît que si une case est cochée. */
+/** Liste des articles (super admin) : supprime d'un coup les articles cochés. N'apparaît que si une case est cochée. */
 export function DeleteSelection({ formId }: { formId: string }) {
   const [state, action, pending] = useActionState(deleteProducts, initialFormState);
   const [count, setCount] = useState(0);
@@ -57,7 +58,7 @@ export function DeleteSelection({ formId }: { formId: string }) {
           disabled={pending}
           onClick={(e) => {
             const what = count > 1 ? `ces ${count} articles` : "cet article";
-            if (!window.confirm(`Supprimer définitivement ${what} ?\n\n${IRREVERSIBLE.replace("Ses", "Leurs")}`)) e.preventDefault();
+            if (!window.confirm(`Supprimer ${what} ?\n\n${count > 1 ? SOFT_MANY : SOFT}`)) e.preventDefault();
           }}
           className="inline-flex items-center gap-2 rounded-full bg-rose-fonce px-4 py-2 text-sm font-extrabold text-white shadow-sm transition hover:brightness-110 disabled:opacity-60"
         >

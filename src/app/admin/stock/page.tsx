@@ -54,6 +54,7 @@ async function StockView() {
       .from("product_variants")
       .select("id, reference, size, age_range, stock_qty, products!inner(name, price, price_on_request, status)")
       .neq("products.status", "archivee")
+      .is("deleted_at", null)
       .order("stock_qty")
       .limit(500),
     supabase

@@ -46,6 +46,7 @@ async function Checkout({ searchParams }: Pick<PageProps<"/commander">, "searchP
       .from("product_variants")
       .select("id, size, age_range, products!inner(name, slug, price, price_on_request, status, hanger_image_path, product_images(path, kind, position))")
       .eq("id", article)
+      .is("deleted_at", null)
       .eq("products.status", "publiee")
       .maybeSingle();
     if (error) throw new Error(`Commande, article : ${error.message}`);

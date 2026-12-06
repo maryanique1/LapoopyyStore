@@ -34,6 +34,7 @@ type Row = Omit<CatalogueProduct, "variants" | "images"> & {
   product_images: CatalogueProduct["images"];
 };
 
+// Les exemplaires supprimés (gardés en base) sont écartés par chaque requête : `.is("product_variants.deleted_at", null)`.
 const SELECT =
   "id, name, slug, price, compare_at_price, price_on_request, featured, audience, brand, description, hanger_image_path, product_variants(id, size, age_range, measurements, stock_qty, position), product_images(path, kind, position)";
 
@@ -78,7 +79,8 @@ export async function getCatalogue(
   let query = supabase
     .from("products")
     .select(`${SELECT}, ${filters.categorie ? "categories!inner(slug)" : "categories(slug)"}`)
-    .eq("status", "publiee");
+    .eq("status", "publiee")
+    .is("product_variants.deleted_at", null);
   if (filters.categorie) query = query.eq("categories.slug", filters.categorie);
   const terms = searchTerms(filters.q ?? "");
   // Les articles mis en avant d'abord, puis les plus récents (« Nouveautés » : les plus récents seulement).
@@ -111,6 +113,7 @@ export const getPiece = cache(async function getPiece(slug: string): Promise<Cat
     .from("products")
     .select(`${SELECT}, categories(slug)`)
     .eq("status", "publiee")
+    .is("product_variants.deleted_at", null)
     .eq("slug", slug)
     .maybeSingle();
   // Une panne n'est pas un article introuvable : l'erreur s'affiche (page « Réessayer »), pas la page 404.
@@ -161,6 +164,7 @@ export async function getRelated(p: CatalogueProduct, limit = 4) {
     .from("products")
     .select(SELECT)
     .eq("status", "publiee")
+    .is("product_variants.deleted_at", null)
     .neq("id", p.id)
     .in("audience", audiences)
     .order("created_at", { ascending: false })

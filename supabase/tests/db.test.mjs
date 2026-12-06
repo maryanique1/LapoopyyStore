@@ -444,6 +444,67 @@ await as(ids.c3, () =>
   expectError("vente en boutique : réservée à l'équipe", "RESERVE_ADMIN", () => db.query("select public.record_shop_sale($1, 1, null, 1)", [vComptoir])),
 );
 
+// --- Suppression douce : réservée au super admin, rien ne quitte la base ---------------------------
+const corbeille = await as(ids.admin, async () => {
+  const cat = await one("select id from public.categories where slug = 'filles'");
+  const p = await one(
+    "insert into public.products (category_id, name, slug, price, status) values ($1, 'Jupe plissée', 'jupe-plissee', 4000, 'publiee') returning id",
+    [cat.id],
+  );
+  const v = await one("insert into public.product_variants (product_id, reference, stock_qty) values ($1, 'LPS-0006', 2) returning id", [p.id]);
+  const w = await one("insert into public.product_variants (product_id, reference, stock_qty) values ($1, 'LPS-0007', 1) returning id", [p.id]);
+  return { p: p.id, v: v.id, w: w.id };
+});
+await as(ids.c2, () => db.query("select public.add_to_cart($1, 1)", [corbeille.v]));
+await as(ids.admin, async () => {
+  await expectError("suppression d'article : refusée à un admin", "RESERVE_SUPER_ADMIN", () =>
+    db.query("select public.soft_delete_products($1)", [[corbeille.p]]),
+  );
+  await expectError("suppression d'exemplaire : refusée à un admin", "RESERVE_SUPER_ADMIN", () =>
+    db.query("select public.soft_delete_variant($1)", [corbeille.v]),
+  );
+  await db.query("delete from public.products where id = $1", [corbeille.p]);
+  check("suppression définitive impossible (admin)", (await one("select count(*)::int n from public.products where id = $1", [corbeille.p])).n === 1);
+  await expectError("colonnes de suppression intouchables en direct", "RESERVE_SUPER_ADMIN", () =>
+    db.query("update public.products set deleted_at = now() where id = $1", [corbeille.p]),
+  );
+});
+await as(ids.superAdmin, async () => {
+  await db.query("delete from public.product_variants where id = $1", [corbeille.w]);
+  check("suppression définitive impossible (super admin)", (await one("select count(*)::int n from public.product_variants where id = $1", [corbeille.w])).n === 1);
+  await db.query("select public.soft_delete_variant($1)", [corbeille.w]);
+  const w = await one("select stock_qty, deleted_at from public.product_variants where id = $1", [corbeille.w]);
+  check("exemplaire supprimé : stock à 0, marqué supprimé", w.stock_qty === 0 && w.deleted_at !== null, JSON.stringify(w));
+  const m = await one("select quantity from public.stock_movements where variant_id = $1 and note = 'Exemplaire supprimé'", [corbeille.w]);
+  check("exemplaire supprimé : sortie de stock inscrite", m?.quantity === -1, JSON.stringify(m));
+  await expectError("exemplaire supprimé : pas de stock ajouté", "product_variants_supprime_sans_stock", () =>
+    db.query("select public.adjust_stock($1, 1, 'ajout')", [corbeille.w]),
+  );
+});
+await as("anon", async () => {
+  const seen = await all("select id from public.product_variants where product_id = $1", [corbeille.p]);
+  check("exemplaire supprimé : invisible des visiteurs", seen.length === 1 && seen[0].id === corbeille.v, JSON.stringify(seen));
+});
+const busyOrder = await one(
+  "select i.product_id from public.order_items i join public.orders o on o.id = i.order_id where o.status = any (public._orders_in_progress()) limit 1",
+);
+await as(ids.superAdmin, async () => {
+  const r = (await one("select public.soft_delete_products($1) r", [[corbeille.p, busyOrder?.product_id].filter(Boolean)])).r;
+  check("article supprimé, celui d'une commande en cours gardé", r.supprimes.length === 1 && r.gardes.length === (busyOrder ? 1 : 0), JSON.stringify(r));
+  const p = await one("select status, deleted_at, deleted_by from public.products where id = $1", [corbeille.p]);
+  check("article supprimé : hors ligne, date et auteur gardés", p.status === "archivee" && p.deleted_at && p.deleted_by === ids.superAdmin, JSON.stringify(p));
+  await expectError("article supprimé : ne se remet pas en ligne", "products_supprime_hors_ligne", () =>
+    db.query("update public.products set status = 'publiee' where id = $1", [corbeille.p]),
+  );
+  await db.query("select public.restore_product($1)", [corbeille.p]);
+  const back = await one("select status, deleted_at from public.products where id = $1", [corbeille.p]);
+  check("article restauré, en brouillon", back.status === "brouillon" && back.deleted_at === null, JSON.stringify(back));
+  await db.query("select public.restore_variant($1)", [corbeille.w]);
+  check("exemplaire restauré", (await one("select deleted_at from public.product_variants where id = $1", [corbeille.w])).deleted_at === null);
+});
+check("article supprimé : retiré des paniers", (await one("select count(*)::int n from public.cart_items where variant_id = $1", [corbeille.v])).n === 0);
+check("article supprimé : journal", (await one("select count(*)::int n from public.admin_logs where action = 'piece_supprimee' and target_id = $1", [corbeille.p])).n === 1);
+
 // --- Bilan ---------------------------------------------------------------------------
 console.log(`\n${passed} vérifications réussies, ${failures.length} échec(s).`);
 for (const f of failures) console.log("  ÉCHEC :", f);
