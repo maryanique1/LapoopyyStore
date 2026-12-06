@@ -1,12 +1,12 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useRef, useState, type ReactNode } from "react";
 import { ImagePlus, Loader2, RotateCw, Shirt, Trash2 } from "lucide-react";
 import { Viewer360 } from "@/components/catalogue/viewer-360";
 import { miniPath, photoMiniUrl, photoUrl, PRODUCTS_BUCKET } from "@/lib/catalogue";
 import { randomName, shrink } from "@/lib/image-shrink";
 import { createClient } from "@/lib/supabase/browser";
+import { addProductPhotos, removeHangerPhoto, removeProductPhotos, setHangerPhoto, type PhotoResult } from "../actions";
 
 type Photo = { id: string; path: string };
 
@@ -21,13 +21,19 @@ type Props = {
 const LARGE = 1600;
 const MINI = 600;
 
+/** Refus expliqué par le serveur (règle de publication, droits…) : affiché tel quel. */
+class PhotoError extends Error {}
+
+function check(result: PhotoResult) {
+  if (result.error) throw new PhotoError(result.error);
+}
+
 /** Photos d'un article : sur cintre (une), détails (plusieurs), vues du mannequin pour le 360° (une série). Chaque photo est réduite avant l'envoi. */
 export function PhotoManager({ productId, productName, hangerPath, details, frames }: Props) {
-  const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  /** Envoie une photo en deux tailles ; renvoie le chemin de la grande. */
+  /** Envoie une photo en deux tailles ; renvoie le chemin de la grande. Si l'une échoue, l'autre est effacée. */
   async function upload(file: File, folder: string) {
     const supabase = createClient();
     const [large, mini] = await Promise.all([shrink(file, LARGE), shrink(file, MINI)]);
@@ -37,30 +43,36 @@ export function PhotoManager({ productId, productName, hangerPath, details, fram
       supabase.storage.from(PRODUCTS_BUCKET).upload(path, large.blob, opts(large.blob)),
       supabase.storage.from(PRODUCTS_BUCKET).upload(miniPath(path), mini.blob, opts(mini.blob)),
     ]);
-    if (a.error || b.error) throw new Error((a.error ?? b.error)!.message);
+    if (a.error || b.error) {
+      await removeFiles([path]);
+      throw new Error((a.error ?? b.error)!.message);
+    }
     return path;
   }
 
+  /** Nettoyage après un envoi interrompu (les fichiers enregistrés, eux, sont effacés par le serveur). */
   async function removeFiles(paths: string[]) {
     if (paths.length === 0) return;
     await createClient()
       .storage.from(PRODUCTS_BUCKET)
-      .remove(paths.flatMap((p) => [p, miniPath(p)]));
+      .remove(paths.flatMap((p) => [p, miniPath(p)]))
+      .catch(() => undefined);
   }
 
-  /** Lance une opération longue, avec message d'avancement et d'erreur, puis rafraîchit la fiche. */
+  /** Lance une opération longue, avec message d'avancement et d'erreur ; le serveur rafraîchit la fiche. */
   async function run(label: string, task: (progress: (msg: string) => void) => Promise<void>) {
     setError(null);
     setBusy(label);
     try {
       await task((msg) => setBusy(msg));
-      router.refresh();
     } catch (e) {
-      console.error(e);
+      if (!(e instanceof PhotoError)) console.error(e);
       setError(
-        e instanceof Error && e.message === "encodage"
-          ? "Ce format de photo n'est pas pris en charge : envoyez-la en JPEG ou en PNG."
-          : "L'envoi n'a pas abouti. Vérifiez la connexion, puis réessayez.",
+        e instanceof PhotoError
+          ? e.message
+          : e instanceof Error && e.message === "encodage"
+            ? "Ce format de photo n'est pas pris en charge : envoyez-la en JPEG ou en PNG."
+            : "L'envoi n'a pas abouti. Vérifiez la connexion, puis réessayez.",
       );
     } finally {
       setBusy(null);
@@ -70,46 +82,30 @@ export function PhotoManager({ productId, productName, hangerPath, details, fram
   const setHanger = (file: File) =>
     run("Envoi de la photo sur cintre…", async () => {
       const path = await upload(file, "cintre");
-      const { error: e } = await createClient().from("products").update({ hanger_image_path: path }).eq("id", productId);
-      if (e) throw e;
-      if (hangerPath) await removeFiles([hangerPath]);
+      check(await setHangerPhoto(productId, path));
     });
 
-  const removeHanger = () =>
-    run("Suppression…", async () => {
-      const { error: e } = await createClient().from("products").update({ hanger_image_path: null }).eq("id", productId);
-      if (e) throw e;
-      if (hangerPath) await removeFiles([hangerPath]);
-    });
+  const removeHanger = () => run("Suppression…", async () => check(await removeHangerPhoto(productId)));
 
   const addPhotos = (files: File[], kind: "detail" | "vue_360") =>
     run("Envoi…", async (progress) => {
-      const supabase = createClient();
       // Vues du 360° : dans l'ordre des noms de fichiers (celui de la prise de vue).
       const list = kind === "vue_360" ? [...files].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })) : files;
-      const existing = kind === "vue_360" ? frames : details;
-      const rows: { product_id: string; kind: string; path: string; position: number }[] = [];
-      for (let i = 0; i < list.length; i++) {
-        progress(`Envoi de la photo ${i + 1} sur ${list.length}…`);
-        const path = await upload(list[i], kind === "vue_360" ? "360" : "details");
-        rows.push({ product_id: productId, kind, path, position: existing.length + i });
+      const paths: string[] = [];
+      try {
+        for (let i = 0; i < list.length; i++) {
+          progress(`Envoi de la photo ${i + 1} sur ${list.length}…`);
+          paths.push(await upload(list[i], kind === "vue_360" ? "360" : "details"));
+        }
+      } catch (e) {
+        await removeFiles(paths); // envoi interrompu : les photos déjà parties ne restent pas orphelines
+        throw e;
       }
-      const { error: e } = await supabase.from("product_images").insert(rows);
-      if (e) throw e;
-      if (kind === "vue_360") {
-        // Angle de chaque vue, réparti sur le tour complet.
-        const { data } = await supabase.from("product_images").select("id, position").eq("product_id", productId).eq("kind", "vue_360").order("position");
-        const all = data ?? [];
-        await Promise.all(all.map((r, k) => supabase.from("product_images").update({ angle: Math.floor((k * 360) / all.length), position: k }).eq("id", r.id)));
-      }
+      check(await addProductPhotos(productId, kind, paths));
     });
 
   const removePhotos = (photos: Photo[], label = "Suppression…") =>
-    run(label, async () => {
-      const { error: e } = await createClient().from("product_images").delete().in("id", photos.map((p) => p.id));
-      if (e) throw e;
-      await removeFiles(photos.map((p) => p.path));
-    });
+    run(label, async () => check(await removeProductPhotos(productId, photos.map((p) => p.id))));
 
   return (
     <div className="space-y-8">

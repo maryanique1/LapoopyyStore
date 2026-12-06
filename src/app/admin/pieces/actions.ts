@@ -6,8 +6,9 @@ import { logAdmin } from "@/lib/admin-log";
 import { GENERIC_ERROR } from "@/lib/auth/errors";
 import type { FormState } from "@/lib/auth/form-state";
 import { getCurrentUser, isAdminRole, type CurrentUser } from "@/lib/auth/session";
-import { AUDIENCES, findCategory, randomCode, slugify, type ProductStatus } from "@/lib/catalogue";
+import { AUDIENCES, PRODUCTS_BUCKET, findCategory, miniPath, randomCode, slugify, type ProductStatus } from "@/lib/catalogue";
 import { UUID_RE } from "@/lib/order-errors";
+import { publicationKeepMessage, publicationMissingMessage } from "@/lib/publication";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -188,8 +189,9 @@ export async function updateProduct(_prev: FormState, formData: FormData): Promi
   if (!category_id) return { error: GENERIC_ERROR, values };
   const { data: saved, error } = await supabase.from("products").update({ ...changes, category_id }).eq("id", id).select("id").maybeSingle();
   if (error || !saved) {
-    if (error) console.error("[articles] modification :", error.message);
-    return { error: error ? GENERIC_ERROR : NOT_FOUND, values };
+    const kept = error ? publicationKeepMessage(error.message) : null;
+    if (error && !kept) console.error("[articles] modification :", error.message);
+    return { error: kept ?? (error ? GENERIC_ERROR : NOT_FOUND), values };
   }
   await logAdmin(actor, "piece_modifiee", "product", id, { nom: fields.name });
   refresh();
@@ -198,7 +200,8 @@ export async function updateProduct(_prev: FormState, formData: FormData): Promi
 
 /**
  * Met en ligne, repasse en brouillon ou archive un article.
- * Mise en ligne : il faut une catégorie, un prix, une description, au moins un exemplaire en stock et au moins une photo.
+ * Mise en ligne : il faut une catégorie, un prix, au moins un exemplaire en stock et au moins une photo (la description
+ * est conseillée). La base revérifie ces règles, et les garde vraies tant que l'article est en ligne.
  */
 export async function setProductStatus(_prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await staff();
@@ -212,22 +215,21 @@ export async function setProductStatus(_prev: FormState, formData: FormData): Pr
   if (status === "publiee") {
     const { data: p } = await supabase
       .from("products")
-      .select("price, price_on_request, description, category_id, hanger_image_path, product_variants(stock_qty), product_images(id)")
+      .select("price, price_on_request, category_id, hanger_image_path, product_variants(stock_qty, deleted_at), product_images(id)")
       .eq("id", id)
       .maybeSingle();
     if (!p) return { error: NOT_FOUND };
     const missing: string[] = [];
     if (!p.category_id) missing.push("une catégorie");
     if (!(p.price > 0) && !p.price_on_request) missing.push("un prix (ou « Prix sur demande »)");
-    if (!p.description?.trim()) missing.push("une description");
-    if (!p.product_variants.some((v: { stock_qty: number }) => v.stock_qty > 0)) missing.push("un exemplaire en stock");
+    if (!p.product_variants.some((v: { stock_qty: number; deleted_at: string | null }) => v.stock_qty > 0 && !v.deleted_at)) missing.push("un exemplaire en stock");
     if (!p.hanger_image_path && p.product_images.length === 0) missing.push("au moins une photo");
     if (missing.length) return { error: `Pour mettre l'article en ligne, il manque ${missing.join(", ")}.` };
   }
 
   // Un article supprimé ne change plus de statut (il faut d'abord le restaurer).
   const { data, error } = await supabase.from("products").update({ status }).eq("id", id).is("deleted_at", null).select("name").maybeSingle();
-  if (error) return { error: GENERIC_ERROR };
+  if (error) return { error: publicationMissingMessage(error.message) ?? GENERIC_ERROR };
   if (!data) return { error: NOT_FOUND };
   const action = { publiee: "piece_publiee", brouillon: "piece_brouillon", archivee: "piece_archivee" }[status];
   await logAdmin(actor, action, "product", id, { nom: data.name });
@@ -337,30 +339,23 @@ export async function updateVariant(_prev: FormState, formData: FormData): Promi
   };
   const v = readVariant(values.size, values.age_range, values.measurements, values.stock_qty);
   if (typeof v === "string") return { error: v, values };
+  // Tailles et stock cible en une seule transaction : si le stock est refusé, rien n'est enregistré.
   const supabase = await createClient();
-  const { data: current } = await supabase.from("product_variants").select("stock_qty").eq("id", id).maybeSingle();
-  if (!current) return { error: "Exemplaire introuvable.", values };
-
-  const { error } = await supabase
-    .from("product_variants")
-    .update({ size: v.size, age_range: v.age_range, measurements: v.measurements })
-    .eq("id", id);
-  if (error) return { error: GENERIC_ERROR, values };
-
-  const delta = v.stock_qty - current.stock_qty;
-  if (delta !== 0) {
-    const { error: sError } = await supabase.rpc("adjust_stock", {
-      p_variant: id,
-      p_delta: delta,
-      p_type: delta > 0 ? "ajout" : "correction",
-      p_note: "Fiche de l'article",
-    });
-    if (sError) {
-      const msg = sError.message.includes("PAIEMENT_EN_COURS")
-        ? "Un paiement est en cours sur cet exemplaire : le stock ne peut pas descendre plus bas pour l'instant."
+  const { error } = await supabase.rpc("update_variant", {
+    p_variant: id,
+    p_size: v.size ?? "",
+    p_age_range: v.age_range ?? "",
+    p_measurements: v.measurements ?? "",
+    p_stock: v.stock_qty,
+  });
+  if (error) {
+    const msg = error.message.includes("PAIEMENT_EN_COURS")
+      ? "Un paiement est en cours sur cet exemplaire : le stock ne peut pas descendre plus bas pour l'instant. Rien n'a été enregistré."
+      : error.message.includes("PIECE_INTROUVABLE")
+        ? VARIANT_NOT_FOUND
         : GENERIC_ERROR;
-      return { error: msg, values };
-    }
+    if (msg === GENERIC_ERROR) console.error("[exemplaires] modification :", error.message);
+    return { error: msg, values };
   }
   refresh();
   return { success: "Exemplaire enregistré." };
@@ -371,6 +366,8 @@ const VARIANT_DELETE_ERRORS: Record<string, string> = {
   PAIEMENT_EN_COURS: "Un client paie cet exemplaire en ce moment : réessayez dans quelques minutes.",
   PIECE_INTROUVABLE: VARIANT_NOT_FOUND,
   RESERVE_SUPER_ADMIN: "Seul le super admin peut supprimer.",
+  PUBLICATION_INCOMPLETE:
+    "C'est le dernier exemplaire d'un article en ligne : retirez d'abord l'article du site (« Retirer du site »), ou supprimez l'article entier.",
 };
 
 /** Supprime un exemplaire (super admin) : son stock passe à 0 et il disparaît du site, mais reste en base. */
@@ -401,4 +398,122 @@ export async function restoreVariant(formData: FormData) {
   const { error } = await supabase.rpc("restore_variant", { p_variant: id });
   if (error) console.error("[exemplaires] restauration :", error.message);
   redirect(error ? `${page}?erreur=1` : page);
+}
+
+// --- Photos -------------------------------------------------------------------------------------------
+// Le navigateur envoie les fichiers (réduits) dans le stockage ; ces actions les enregistrent sur l'article,
+// écrivent dans le journal et effacent les fichiers qui ne servent plus (ou que la base a refusés).
+
+export type PhotoResult = { error?: string };
+
+/** Fichier d'un article : {id}/{cintre|details|360}/{nom}.{ext}, tel que l'écrit la fiche de l'article. */
+const PHOTO_PATH_RE = /^[0-9a-f-]{36}\/(cintre|details|360)\/[a-f0-9]{12}\.(webp|jpg)$/;
+
+function photoPathOk(productId: string, path: string) {
+  return path.startsWith(`${productId}/`) && PHOTO_PATH_RE.test(path);
+}
+
+async function removePhotoFiles(supabase: Supabase, paths: string[]) {
+  if (paths.length === 0) return;
+  const { error } = await supabase.storage.from(PRODUCTS_BUCKET).remove(paths.flatMap((p) => [p, miniPath(p)]));
+  if (error) console.error("[photos] fichiers :", error.message);
+}
+
+/** Photo sur cintre (nouvelle ou remplacée). Refusée : le fichier envoyé est effacé. Remplacée : l'ancien aussi. */
+export async function setHangerPhoto(productId: string, path: string): Promise<PhotoResult> {
+  const actor = await staff();
+  if (!actor) return { error: NOT_ALLOWED };
+  if (!UUID_RE.test(productId) || !photoPathOk(productId, path)) return { error: GENERIC_ERROR };
+  const supabase = await createClient();
+  const { data: before } = await supabase.from("products").select("hanger_image_path").eq("id", productId).maybeSingle();
+  const { data, error } = await supabase.from("products").update({ hanger_image_path: path }).eq("id", productId).select("name").maybeSingle();
+  if (error || !data) {
+    if (error) console.error("[photos] cintre :", error.message);
+    await removePhotoFiles(supabase, [path]);
+    return { error: error ? GENERIC_ERROR : NOT_FOUND };
+  }
+  const old = before?.hanger_image_path as string | null | undefined;
+  if (old && old !== path) await removePhotoFiles(supabase, [old]);
+  await logAdmin(actor, old ? "photo_cintre_remplacee" : "photo_cintre_ajoutee", "product", productId, { nom: data.name });
+  refresh();
+  return {};
+}
+
+/** Retire la photo sur cintre (fichier compris). Un article en ligne garde au moins une photo. */
+export async function removeHangerPhoto(productId: string): Promise<PhotoResult> {
+  const actor = await staff();
+  if (!actor) return { error: NOT_ALLOWED };
+  if (!UUID_RE.test(productId)) return { error: NOT_FOUND };
+  const supabase = await createClient();
+  const { data: before } = await supabase.from("products").select("name, hanger_image_path").eq("id", productId).maybeSingle();
+  if (!before) return { error: NOT_FOUND };
+  const { error } = await supabase.from("products").update({ hanger_image_path: null }).eq("id", productId);
+  if (error) {
+    const kept = publicationKeepMessage(error.message);
+    if (!kept) console.error("[photos] retrait du cintre :", error.message);
+    return { error: kept ?? GENERIC_ERROR };
+  }
+  if (before.hanger_image_path) await removePhotoFiles(supabase, [before.hanger_image_path as string]);
+  await logAdmin(actor, "photo_cintre_retiree", "product", productId, { nom: before.name });
+  refresh();
+  return {};
+}
+
+/** Photos de détail ou vues du 360°, ajoutées à la suite. Refusées : les fichiers envoyés sont effacés. */
+export async function addProductPhotos(productId: string, kind: "detail" | "vue_360", paths: string[]): Promise<PhotoResult> {
+  const actor = await staff();
+  if (!actor) return { error: NOT_ALLOWED };
+  if (!UUID_RE.test(productId) || !["detail", "vue_360"].includes(kind) || paths.length === 0 || paths.length > 72 || !paths.every((p) => photoPathOk(productId, p))) {
+    return { error: GENERIC_ERROR };
+  }
+  const supabase = await createClient();
+  const { data: existing, error: readError } = await supabase.from("product_images").select("id, position").eq("product_id", productId).eq("kind", kind).order("position");
+  if (readError) {
+    await removePhotoFiles(supabase, paths);
+    return { error: GENERIC_ERROR };
+  }
+  const start = existing.reduce((m, r) => Math.max(m, (r.position as number) + 1), 0);
+  const { error } = await supabase.from("product_images").insert(paths.map((path, i) => ({ product_id: productId, kind, path, position: start + i })));
+  if (error) {
+    console.error("[photos] ajout :", error.message);
+    await removePhotoFiles(supabase, paths);
+    return { error: GENERIC_ERROR };
+  }
+  if (kind === "vue_360") {
+    // Vues renumérotées dans l'ordre, et angle de chacune sur le tour complet.
+    const { data: frames } = await supabase.from("product_images").select("id").eq("product_id", productId).eq("kind", "vue_360").order("position");
+    const all = frames ?? [];
+    const results = await Promise.all(
+      all.map((r, k) => supabase.from("product_images").update({ angle: Math.floor((k * 360) / all.length), position: k }).eq("id", r.id)),
+    );
+    const failed = results.find((r) => r.error);
+    if (failed?.error) console.error("[photos] ordre des vues :", failed.error.message);
+  }
+  await logAdmin(actor, "photos_ajoutees", "product", productId, { type: kind === "vue_360" ? "vues 360°" : "détails", nombre: paths.length });
+  refresh();
+  return {};
+}
+
+/** Supprime des photos de détail ou des vues (fichiers compris). Un article en ligne garde au moins une photo. */
+export async function removeProductPhotos(productId: string, ids: string[]): Promise<PhotoResult> {
+  const actor = await staff();
+  if (!actor) return { error: NOT_ALLOWED };
+  if (!UUID_RE.test(productId) || ids.length === 0 || ids.length > 100 || !ids.every((id) => UUID_RE.test(id))) return { error: GENERIC_ERROR };
+  const supabase = await createClient();
+  const { data: rows, error: readError } = await supabase.from("product_images").select("id, path, kind").eq("product_id", productId).in("id", ids);
+  if (readError) return { error: GENERIC_ERROR };
+  if (!rows?.length) return { error: "Photo introuvable : rechargez la page." };
+  const { error } = await supabase.from("product_images").delete().eq("product_id", productId).in("id", rows.map((r) => r.id));
+  if (error) {
+    const kept = publicationKeepMessage(error.message);
+    if (!kept) console.error("[photos] suppression :", error.message);
+    return { error: kept ?? GENERIC_ERROR };
+  }
+  await removePhotoFiles(supabase, rows.map((r) => r.path as string));
+  await logAdmin(actor, "photos_supprimees", "product", productId, {
+    type: rows[0].kind === "vue_360" ? "vues 360°" : "détails",
+    nombre: rows.length,
+  });
+  refresh();
+  return {};
 }

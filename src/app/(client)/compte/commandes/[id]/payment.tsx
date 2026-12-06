@@ -98,7 +98,7 @@ export function ProofUpload({ order, userId, label = "Envoyer la capture du paie
     setMsg(null);
     try {
       let blob: Blob = file;
-      let ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+      let ext = (/\.([a-z0-9]{1,5})$/i.exec(file.name)?.[1] ?? "jpg").toLowerCase();
       // Les captures restent lisibles : on ne réduit que les images lourdes.
       if (file.size > 3_000_000 && /^image\/(jpeg|png|webp)$/.test(file.type)) {
         const small = await shrink(file, 2400);

@@ -90,7 +90,7 @@ async function ArticleView({ params, searchParams }: Pick<PageProps<"/admin/piec
       ok: p.price > 0 || p.price_on_request,
       text: `Prix : ${p.price_on_request ? "sur demande (« Contactez-nous »)" : p.price > 0 ? formatFcfa(p.price) : "à renseigner"}`,
     },
-    { ok: Boolean(p.description.trim()), text: "Une description" },
+    { ok: Boolean(p.description.trim()), text: "Une description (conseillée)", optional: true },
     { ok: stock > 0, text: stock > 0 ? `${stock} exemplaire${stock > 1 ? "s" : ""} en stock` : "Au moins un exemplaire en stock" },
     { ok: Boolean(p.hanger_image_path || details.length || frames.length), text: "Au moins une photo" },
     { ok: Boolean(p.hanger_image_path), text: "Photo sur cintre (conseillée)", optional: true },

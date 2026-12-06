@@ -102,7 +102,7 @@ await db.query("update public.profiles set role = 'admin' where id = $1", [ids.a
 const { v1, v2 } = await as(ids.admin, async () => {
   const cat = await one("select id from public.categories where slug = 'filles'");
   const robe = await one(
-    "insert into public.products (category_id, name, slug, price, status) values ($1, 'Robe fleurie', 'robe-fleurie', 8000, 'publiee') returning id",
+    "insert into public.products (hanger_image_path, category_id, name, slug, price, status) values ('test/cintre.webp', $1, 'Robe fleurie', 'robe-fleurie', 8000, 'publiee') returning id",
     [cat.id],
   );
   const v1 = await one(
@@ -110,7 +110,7 @@ const { v1, v2 } = await as(ids.admin, async () => {
     [robe.id],
   );
   const pantalon = await one(
-    "insert into public.products (category_id, name, slug, price, status) values ($1, 'Pantalon', 'pantalon', 5000, 'publiee') returning id",
+    "insert into public.products (hanger_image_path, category_id, name, slug, price, status) values ('test/cintre.webp', $1, 'Pantalon', 'pantalon', 5000, 'publiee') returning id",
     [cat.id],
   );
   const v2 = await one(
@@ -377,7 +377,7 @@ await as(ids.admin, async () => {
 const vSurDemande = await as(ids.admin, async () => {
   const cat = await one("select id from public.categories where slug = 'chaussures-accessoires'");
   const sac = await one(
-    "insert into public.products (category_id, name, slug, price, price_on_request, featured, status) values ($1, 'Sac nœud', 'sac-noeud', 0, true, true, 'publiee') returning id",
+    "insert into public.products (hanger_image_path, category_id, name, slug, price, price_on_request, featured, status) values ('test/cintre.webp', $1, 'Sac nœud', 'sac-noeud', 0, true, true, 'publiee') returning id",
     [cat.id],
   );
   return (await one("insert into public.product_variants (product_id, reference, stock_qty) values ($1, 'LPS-0003', 1) returning id", [sac.id])).id;
@@ -396,7 +396,7 @@ await as(ids.c3, async () => {
 const vBascule = await as(ids.admin, async () => {
   const cat = await one("select id from public.categories where slug = 'chaussures-accessoires'");
   const p = await one(
-    "insert into public.products (category_id, name, slug, price, status) values ($1, 'Claquettes', 'claquettes', 5000, 'publiee') returning id",
+    "insert into public.products (hanger_image_path, category_id, name, slug, price, status) values ('test/cintre.webp', $1, 'Claquettes', 'claquettes', 5000, 'publiee') returning id",
     [cat.id],
   );
   return (await one("insert into public.product_variants (product_id, reference, stock_qty) values ($1, 'LPS-0004', 2) returning id", [p.id])).id;
@@ -422,7 +422,7 @@ await as(ids.c3, async () => {
 const vComptoir = await as(ids.admin, async () => {
   const cat = await one("select id from public.categories where slug = 'chaussures-accessoires'");
   const p = await one(
-    "insert into public.products (category_id, name, slug, price, price_on_request, status) values ($1, 'Serre-tête', 'serre-tete', 0, true, 'publiee') returning id",
+    "insert into public.products (hanger_image_path, category_id, name, slug, price, price_on_request, status) values ('test/cintre.webp', $1, 'Serre-tête', 'serre-tete', 0, true, 'publiee') returning id",
     [cat.id],
   );
   return (await one("insert into public.product_variants (product_id, reference, stock_qty) values ($1, 'LPS-0005', 3) returning id", [p.id])).id;
@@ -448,7 +448,7 @@ await as(ids.c3, () =>
 const corbeille = await as(ids.admin, async () => {
   const cat = await one("select id from public.categories where slug = 'filles'");
   const p = await one(
-    "insert into public.products (category_id, name, slug, price, status) values ($1, 'Jupe plissée', 'jupe-plissee', 4000, 'publiee') returning id",
+    "insert into public.products (hanger_image_path, category_id, name, slug, price, status) values ('test/cintre.webp', $1, 'Jupe plissée', 'jupe-plissee', 4000, 'publiee') returning id",
     [cat.id],
   );
   const v = await one("insert into public.product_variants (product_id, reference, stock_qty) values ($1, 'LPS-0006', 2) returning id", [p.id]);
@@ -548,9 +548,9 @@ await as(ids.admin, async () => {
 // --- Bénéfices : prix d'achat et dépenses, réservés au super admin --------------------------------------
 const gain = await as(ids.admin, async () => {
   const cat = await one("select id from public.categories where slug = 'filles'");
-  const p = await one("insert into public.products (category_id, name, slug, price, status) values ($1, 'Robe à marge', 'robe-a-marge', 10000, 'publiee') returning id", [cat.id]);
+  const p = await one("insert into public.products (hanger_image_path, category_id, name, slug, price, status) values ('test/cintre.webp', $1, 'Robe à marge', 'robe-a-marge', 10000, 'publiee') returning id", [cat.id]);
   const v = await one("insert into public.product_variants (product_id, reference, stock_qty) values ($1, 'LPS-0100', 5) returning id", [p.id]);
-  const q = await one("insert into public.products (category_id, name, slug, price, status) values ($1, 'Jupe sans prix d''achat', 'jupe-sans-cout', 5000, 'publiee') returning id", [cat.id]);
+  const q = await one("insert into public.products (hanger_image_path, category_id, name, slug, price, status) values ('test/cintre.webp', $1, 'Jupe sans prix d''achat', 'jupe-sans-cout', 5000, 'publiee') returning id", [cat.id]);
   const w = await one("insert into public.product_variants (product_id, reference, stock_qty) values ($1, 'LPS-0101', 2) returning id", [q.id]);
   return { p: p.id, v: v.id, q: q.id, w: w.id };
 });
@@ -600,6 +600,123 @@ await as(ids.superAdmin, async () => {
   await expectError("bénéfices : période à l'envers refusée", "PERIODE_INVALIDE", () => db.query("select public.profit_report('2026-02-01', '2026-01-01')"));
 });
 await as(ids.admin, async () => check("bénéfices : un admin ne lit pas les dépenses", (await one("select count(*)::int n from public.expenses")).n === 0));
+
+// --- Robustesse : inscription, profil, exemplaire en une fois, compteurs, historique, captures ---------------
+const c5 = "00000000-0000-0000-0000-0000000000c5";
+await db.query("insert into auth.users (id, email, raw_user_meta_data) values ($1, 'c5@test.local', $2)", [
+  c5,
+  { full_name: "N".repeat(200), whatsapp_phone: "0197000000", whatsapp_opt_in: "oui" },
+]);
+const p5 = await one("select full_name, whatsapp_phone, whatsapp_opt_in from public.profiles where id = $1", [c5]);
+check("inscription : métadonnées douteuses nettoyées", p5.full_name.length === 80 && p5.whatsapp_phone === "" && p5.whatsapp_opt_in === false, JSON.stringify(p5));
+await as(c5, () =>
+  expectError("profil : numéro WhatsApp au mauvais format refusé", "profiles_whatsapp_format", () =>
+    db.query("update public.profiles set whatsapp_phone = '12345' where id = $1", [c5]),
+  ),
+);
+
+const vEdit = await as(ids.admin, async () => {
+  const cat = await one("select id from public.categories where slug = 'garcons'");
+  const p = await one("insert into public.products (category_id, name, slug, price) values ($1, 'Short', 'short-test', 3000) returning id", [cat.id]);
+  return (await one("insert into public.product_variants (product_id, reference, size, stock_qty) values ($1, 'LPS-0200', '4 ans', 2) returning id", [p.id])).id;
+});
+await as(ids.admin, async () => {
+  await db.query("select public.update_variant($1, '6 ans', '5-6 ans', 'Longueur 40 cm', 5)", [vEdit]);
+  const v = await one("select size, age_range, measurements, stock_qty from public.product_variants where id = $1", [vEdit]);
+  check("exemplaire modifié en une fois : tailles et stock", v.size === "6 ans" && v.age_range === "5-6 ans" && v.stock_qty === 5, JSON.stringify(v));
+  const m = await one("select quantity, type from public.stock_movements where variant_id = $1 and note = 'Fiche de l''article'", [vEdit]);
+  check("exemplaire modifié : écart de stock inscrit", m?.quantity === 3 && m?.type === "ajout", JSON.stringify(m));
+  await expectError("exemplaire : taille ou âge obligatoire", "EXEMPLAIRE_INVALIDE", () => db.query("select public.update_variant($1, '', '', null, 1)", [vEdit]));
+  const locked = await one("select variant_id from public.payment_locks where status = 'active' and (expires_at is null or expires_at > now()) limit 1");
+  if (locked) {
+    const before = await one("select size from public.product_variants where id = $1", [locked.variant_id]);
+    await expectError("exemplaire : stock sous un paiement en cours refusé", "PAIEMENT_EN_COURS", () =>
+      db.query("select public.update_variant($1, 'Taille changée', null, null, 0)", [locked.variant_id]),
+    );
+    const after = await one("select size from public.product_variants where id = $1", [locked.variant_id]);
+    check("exemplaire : rien n'est enregistré si le stock est refusé", after.size === before.size, `${before.size} → ${after.size}`);
+  } else {
+    failures.push("exemplaire : aucun verrou de paiement actif pour le test");
+  }
+  const counts = (await one("select public.order_counts() c")).c;
+  const total = (await one("select count(*)::int n from public.orders")).n;
+  check("compteurs de commandes par statut", Object.values(counts).reduce((a, n) => a + n, 0) === total, JSON.stringify(counts));
+});
+await as(ids.c3, () => expectError("compteurs de commandes : réservés à l'équipe", "RESERVE_ADMIN", () => db.query("select public.order_counts()")));
+
+const paidOrder = await one("select id, user_id from public.orders where status in ('payee', 'prete', 'en_livraison', 'terminee') limit 1");
+if (paidOrder) {
+  const steps = await all("select from_status, status, actor_id from public.order_status_history where order_id = $1 order by created_at, id", [paidOrder.id]);
+  check("historique : création puis changements de statut", steps.length >= 2 && steps[0].from_status === null, JSON.stringify(steps));
+  check("historique : la validation du paiement garde son auteur", steps.some((s) => s.status === "payee" && s.actor_id === ids.admin), JSON.stringify(steps));
+  await as(paidOrder.user_id, async () =>
+    check("historique : visible du client de la commande", (await one("select count(*)::int n from public.order_status_history where order_id = $1", [paidOrder.id])).n === steps.length),
+  );
+  const other = Object.values(ids).find((id) => id !== paidOrder.user_id && id.endsWith("c3"));
+  await as(other, async () =>
+    check("historique : invisible des autres clients", (await one("select count(*)::int n from public.order_status_history where order_id = $1", [paidOrder.id])).n === 0),
+  );
+} else {
+  failures.push("historique : aucune commande payée pour le test");
+}
+
+await db.query("grant select, insert on storage.objects to authenticated"); // comme sur Supabase
+const waiting = await one("select id, user_id from public.orders where status in ('a_contacter', 'paiement_a_verifier') limit 1");
+if (waiting) {
+  await as(waiting.user_id, async () => {
+    await db.query("insert into storage.objects (bucket_id, name) values ('payment-proofs', $1)", [`${waiting.user_id}/${waiting.id}/capture.jpg`]);
+    check("capture : dépôt dans le dossier de sa commande en attente", true);
+    await expectError("capture : refusée hors d'une de ses commandes", "row-level security", () =>
+      db.query("insert into storage.objects (bucket_id, name) values ('payment-proofs', $1)", [`${waiting.user_id}/00000000-0000-0000-0000-000000000000/x.jpg`]),
+    );
+    await expectError("capture : refusée sans dossier de commande", "row-level security", () =>
+      db.query("insert into storage.objects (bucket_id, name) values ('payment-proofs', $1)", [`${waiting.user_id}/x.jpg`]),
+    );
+  });
+} else {
+  failures.push("capture : aucune commande en attente de paiement pour le test");
+}
+
+// --- Règles de publication : toujours vraies pour un article en ligne -------------------------------------------
+const pub = await as(ids.admin, async () => {
+  const cat = await one("select id from public.categories where slug = 'filles'");
+  const p = await one(
+    "insert into public.products (category_id, name, slug, price, hanger_image_path) values ($1, 'Robe à publier', 'robe-a-publier', 7000, 'test/robe.webp') returning id",
+    [cat.id],
+  );
+  const v = await one("insert into public.product_variants (product_id, reference, stock_qty) values ($1, 'LPS-0300', 0) returning id", [p.id]);
+  return { p: p.id, v: v.id };
+});
+await as(ids.admin, async () => {
+  await expectError("publication : un exemplaire en stock exigé à la mise en ligne", "PUBLICATION_INCOMPLETE:stock", () =>
+    db.query("update public.products set status = 'publiee' where id = $1", [pub.p]),
+  );
+  await db.query("select public.adjust_stock($1, 1, 'ajout')", [pub.v]);
+  await db.query("update public.products set status = 'publiee' where id = $1", [pub.p]);
+  check("publication : article complet mis en ligne", (await one("select status from public.products where id = $1", [pub.p])).status === "publiee");
+  await expectError("publication : la dernière photo reste", "PUBLICATION_INCOMPLETE:photo", () =>
+    db.query("update public.products set hanger_image_path = null where id = $1", [pub.p]),
+  );
+  await expectError("publication : le prix reste", "PUBLICATION_INCOMPLETE:prix", () => db.query("update public.products set price = 0 where id = $1", [pub.p]));
+  // Plusieurs étapes, jugées sur le résultat : une photo de détail remplace la photo sur cintre.
+  await db.exec("begin");
+  await db.query("insert into public.product_images (product_id, kind, path) values ($1, 'detail', 'test/detail.webp')", [pub.p]);
+  await db.query("update public.products set hanger_image_path = null where id = $1", [pub.p]);
+  await db.exec("commit");
+  check("publication : photo remplacée dans la même opération", (await one("select hanger_image_path from public.products where id = $1", [pub.p])).hanger_image_path === null);
+  await expectError("publication : la dernière photo de détail reste", "PUBLICATION_INCOMPLETE:photo", () =>
+    db.query("delete from public.product_images where product_id = $1", [pub.p]),
+  );
+  await db.query("select public.adjust_stock($1, -1, 'correction')", [pub.v]);
+  check("publication : un article épuisé reste en ligne", (await one("select status from public.products where id = $1", [pub.p])).status === "publiee");
+});
+await as(ids.superAdmin, async () => {
+  await expectError("publication : le dernier exemplaire reste", "PUBLICATION_INCOMPLETE:exemplaire", () => db.query("select public.soft_delete_variant($1)", [pub.v]));
+  await db.query("update public.products set status = 'brouillon' where id = $1", [pub.p]);
+  await db.query("select public.soft_delete_variant($1)", [pub.v]);
+  await db.query("delete from public.product_images where product_id = $1", [pub.p]);
+  check("publication : un brouillon peut tout perdre", (await one("select count(*)::int n from public.product_images where product_id = $1", [pub.p])).n === 0);
+});
 
 // --- Bilan ---------------------------------------------------------------------------
 console.log(`\n${passed} vérifications réussies, ${failures.length} échec(s).`);

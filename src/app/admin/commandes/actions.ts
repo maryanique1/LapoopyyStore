@@ -8,6 +8,7 @@ import { getCurrentUser, isAdminRole, type CurrentUser } from "@/lib/auth/sessio
 import { UUID_RE } from "@/lib/order-errors";
 import { normalizeWhatsapp } from "@/lib/phone";
 import { createClient } from "@/lib/supabase/server";
+import { proofPathOk, removeOrphanProof } from "@/lib/orders/proof-files";
 
 // Traitement des commandes par l'équipe (admin et super admin).
 // Chaque action revérifie le rôle ; la base applique les mêmes règles et tient le journal.
@@ -81,10 +82,13 @@ export async function rejectPayment(_prev: FormState, formData: FormData): Promi
 /** Capture reçue sur WhatsApp, déposée par l'équipe dans admin/… : la commande passe « Paiement à vérifier ». */
 export async function attachProof(order: string, path: string): Promise<FormState> {
   if (!(await staff())) return { error: NOT_ALLOWED };
-  if (!UUID_RE.test(order) || !path.startsWith(`admin/${order}/`)) return { error: ERRORS.CHEMIN_INVALIDE };
+  if (!UUID_RE.test(order) || !proofPathOk(path, "admin", order)) return { error: ERRORS.CHEMIN_INVALIDE };
   const supabase = await createClient();
   const { error } = await supabase.rpc("admin_attach_proof", { p_order: order, p_path: path });
-  if (error) return { error: errorMessage(error) };
+  if (error) {
+    await removeOrphanProof(path);
+    return { error: errorMessage(error) };
+  }
   refresh();
   return { success: "Capture jointe." };
 }

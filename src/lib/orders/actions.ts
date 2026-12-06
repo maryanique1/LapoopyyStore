@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser, isAdminRole } from "@/lib/auth/session";
 import { ORDER_ERRORS, UUID_RE, orderErrorMessage } from "@/lib/order-errors";
 import { normalizeWhatsapp } from "@/lib/phone";
+import { proofPathOk, removeOrphanProof } from "@/lib/orders/proof-files";
 import { createClient } from "@/lib/supabase/server";
 
 // Panier, commande et paiement, côté client. La base vérifie tout (stock, verrous, propriétaire) ;
@@ -131,10 +132,13 @@ export async function payNow(_: ActionState, formData: FormData): Promise<Action
 /** Enregistre la capture déposée (dans le dossier du client) : la commande passe « paiement à vérifier ». */
 export async function submitProof(order: string, path: string): Promise<ActionState> {
   const user = await buyer(`/compte/commandes/${order}`);
-  if (!UUID_RE.test(order) || !path.startsWith(`${user.id}/`)) return { error: ORDER_ERRORS.CHEMIN_INVALIDE };
+  if (!UUID_RE.test(order) || !proofPathOk(path, user.id, order)) return { error: ORDER_ERRORS.CHEMIN_INVALIDE };
   const supabase = await createClient();
   const { error } = await supabase.rpc("submit_payment_proof", { p_order: order, p_path: path });
-  if (error) return { error: orderErrorMessage(error) };
+  if (error) {
+    await removeOrphanProof(path);
+    return { error: orderErrorMessage(error) };
+  }
   refresh();
   return { success: "Capture envoyée : l'équipe vérifie votre paiement." };
 }

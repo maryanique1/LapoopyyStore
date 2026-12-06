@@ -78,10 +78,10 @@ async function OrdersView({ searchParams }: Pick<PageProps<"/admin/commandes">, 
     query = query.or(filters.join(","));
   }
 
-  const [{ data, error }, { data: stats }] = await Promise.all([query, supabase.rpc("admin_dashboard")]);
+  const [{ data, error }, { data: stats }] = await Promise.all([query, supabase.rpc("order_counts")]);
   if (error) throw new Error(`Commandes : ${error.message}`);
   const orders = (data ?? []) as unknown as OrderRow[];
-  const counts = ((stats as { orders_by_status?: Record<string, number> } | null)?.orders_by_status ?? {}) as Record<string, number>;
+  const counts = (stats ?? {}) as Record<string, number>;
   const total = Object.values(counts).reduce((a, n) => a + Number(n), 0);
   const toHandle = Number(counts.paiement_a_verifier ?? 0) + Number(counts.a_contacter ?? 0);
 

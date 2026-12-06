@@ -6,7 +6,7 @@ import { ArrowLeft, Clock, ExternalLink, ImageOff, Info, MessageCircle, Package,
 import { PageSkeleton } from "@/components/dashboard/skeleton";
 import { Avatar, ButtonLink, Card, PageHeader, StatusBadge } from "@/components/dashboard/ui";
 import { requireAdmin } from "@/lib/auth/session";
-import { DELIVERY_LABEL, formatDateTime, formatFcfa, PAYMENT_LABEL, whatsappLink, type OrderStatus } from "@/lib/format";
+import { DELIVERY_LABEL, formatDateTime, formatFcfa, ORDER_STATUS, PAYMENT_LABEL, whatsappLink, type OrderStatus } from "@/lib/format";
 import { UUID_RE } from "@/lib/order-errors";
 import { orderWhatsappText, type MessageItem } from "@/lib/orders/whatsapp-text";
 import { formatPhone } from "@/lib/phone";
@@ -39,6 +39,23 @@ type Order = {
   order_items: (MessageItem & { id: string; product_id: string | null; reference: string; unit_price: number })[];
 };
 
+type HistoryRow = { from_status: OrderStatus | null; status: OrderStatus; actor_id: string | null; created_at: string };
+
+/** Changement de statut, dit comme l'équipe le vit. */
+function historyText(from: OrderStatus | null, to: OrderStatus) {
+  if (to === "a_contacter" && from === "paiement_a_verifier") return "Capture refusée";
+  const text: Partial<Record<OrderStatus, string>> = {
+    paiement_a_verifier: "Capture envoyée",
+    payee: "Paiement validé",
+    prete: "Commande prête",
+    en_livraison: "Partie en livraison",
+    terminee: "Commande terminée",
+    annulee: "Commande annulée",
+    plus_disponible: "Article vendu ailleurs : plus disponible",
+  };
+  return text[to] ?? ORDER_STATUS[to].label;
+}
+
 /** Durée de validité du lien vers la capture (les captures sont privées). */
 const PROOF_LINK_SECONDS = 15 * 60;
 
@@ -67,7 +84,15 @@ async function OrderView({ params }: Pick<PageProps<"/admin/commandes/[id]">, "p
   const order = data as unknown as Order | null;
   if (!order) notFound();
 
-  const team = [order.proof_uploaded_by, order.verified_by].filter((x): x is string => Boolean(x) && x !== order.user_id);
+  const { data: historyData } = await supabase
+    .from("order_status_history")
+    .select("from_status, status, actor_id, created_at")
+    .eq("order_id", id)
+    .order("created_at");
+  const history = (historyData ?? []) as HistoryRow[];
+  const team = [...new Set([order.proof_uploaded_by, order.verified_by, ...history.map((h) => h.actor_id)])].filter(
+    (x): x is string => Boolean(x) && x !== order.user_id,
+  );
   const [proof, { data: accounts }, { data: people }] = await Promise.all([
     order.payment_proof_path
       ? supabase.storage.from("payment-proofs").createSignedUrl(order.payment_proof_path, PROOF_LINK_SECONDS)
@@ -78,6 +103,20 @@ async function OrderView({ params }: Pick<PageProps<"/admin/commandes/[id]">, "p
   const proofUrl = proof?.data?.signedUrl ?? null;
   const nameOf = (uid: string | null) =>
     !uid ? null : uid === order.user_id ? "le client" : ((people ?? []) as { id: string; full_name: string }[]).find((p) => p.id === uid)?.full_name || "l'équipe";
+
+  // Historique : chaque changement de statut (date et auteur) ; pour une commande d'avant l'historique, les dates connues.
+  const changes = history.filter((h) => h.from_status !== null);
+  const events = [
+    { when: order.created_at, text: "Commande passée" },
+    ...changes.map((h) => ({ when: h.created_at, text: `${historyText(h.from_status, h.status)}${h.actor_id ? ` par ${nameOf(h.actor_id)}` : ""}` })),
+  ];
+  if (order.proof_uploaded_at && !changes.some((h) => h.status === "paiement_a_verifier")) {
+    events.push({ when: order.proof_uploaded_at, text: `Capture envoyée par ${nameOf(order.proof_uploaded_by)}` });
+  }
+  if (order.verified_at && !changes.some((h) => h.status === "payee")) {
+    events.push({ when: order.verified_at, text: `Paiement validé par ${nameOf(order.verified_by)}` });
+  }
+  events.sort((a, b) => a.when.localeCompare(b.when));
 
   const items = order.order_items;
   const count = items.reduce((a, i) => a + i.quantity, 0);
@@ -235,9 +274,11 @@ async function OrderView({ params }: Pick<PageProps<"/admin/commandes/[id]">, "p
 
           <Card title="Historique">
             <ol className="space-y-3 text-sm">
-              <Step when={order.created_at}>Commande passée</Step>
-              {order.proof_uploaded_at && <Step when={order.proof_uploaded_at}>Capture envoyée par {nameOf(order.proof_uploaded_by)}</Step>}
-              {order.verified_at && <Step when={order.verified_at}>Paiement validé par {nameOf(order.verified_by)}</Step>}
+              {events.map((e, i) => (
+                <Step key={i} when={e.when}>
+                  {e.text}
+                </Step>
+              ))}
             </ol>
           </Card>
         </aside>
