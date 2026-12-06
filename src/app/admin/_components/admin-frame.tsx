@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import {
   Boxes,
   LayoutDashboard,
+  QrCode,
   Receipt,
   ScrollText,
   Search,
@@ -46,6 +47,9 @@ export function AdminNav() {
         </NavLink>
         <NavLink href="/admin/vente" icon={<Receipt />}>
           Vente en boutique
+        </NavLink>
+        <NavLink href="/admin/etiquettes" icon={<QrCode />}>
+          Étiquettes QR
         </NavLink>
         <NavLink href="/admin/stock" icon={<Boxes />}>
           Stock

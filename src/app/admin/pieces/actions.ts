@@ -44,9 +44,6 @@ function amount(raw: string): number | null {
   return /^\d{1,9}$/.test(digits) ? Number(digits) : Number.NaN;
 }
 
-function variantReference() {
-  return `LP-${randomCode(6)}`;
-}
 
 // --- Articles ---------------------------------------------------------------------------------------
 
@@ -165,7 +162,8 @@ export async function createProduct(_prev: FormState, formData: FormData): Promi
 
   const { error: vError } = await supabase
     .from("product_variants")
-    .insert(variants.map((v, i) => ({ ...v, product_id: productId, reference: variantReference(), position: i })));
+    // Pas de référence ici : la base donne la suivante (LP-211, puis LP-211-2 pour une autre taille).
+    .insert(variants.map((v, i) => ({ ...v, product_id: productId, position: i })));
   if (vError) {
     console.error("[articles] exemplaires :", vError.message);
     // Brouillon vide qui vient d'être créé : on l'efface (la base refuse toute suppression à l'équipe).
@@ -310,7 +308,7 @@ export async function addVariant(_prev: FormState, formData: FormData): Promise<
   const { count } = await supabase.from("product_variants").select("id", { count: "exact", head: true }).eq("product_id", productId);
   const { data, error } = await supabase
     .from("product_variants")
-    .insert({ ...v, product_id: productId, reference: variantReference(), position: count ?? 0 })
+    .insert({ ...v, product_id: productId, position: count ?? 0 })
     .select("id")
     .single();
   if (error) {

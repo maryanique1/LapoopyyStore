@@ -2,12 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowLeft, CheckCircle2, Circle, ExternalLink } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Circle, ExternalLink, Printer } from "lucide-react";
+import { QrCode } from "@/components/dashboard/qr-code";
 import { PageSkeleton } from "@/components/dashboard/skeleton";
 import { ButtonLink, Card, PageHeader, Pill } from "@/components/dashboard/ui";
 import { requireAdmin } from "@/lib/auth/session";
 import { AUDIENCE_LABEL, PRODUCT_STATUS, findCategory, type ProductStatus } from "@/lib/catalogue";
+import { siteUrl } from "@/lib/env";
 import { formatDateTime, formatFcfa } from "@/lib/format";
+import { labelPath } from "@/lib/references";
 import { createClient } from "@/lib/supabase/server";
 import { restoreProduct } from "../actions";
 import { DeleteProductButton } from "../_components/delete-products";
@@ -141,7 +144,7 @@ async function ArticleView({ params, searchParams }: Pick<PageProps<"/admin/piec
 
       {nouvelle === "1" && p.status === "brouillon" && (
         <p role="status" className="mb-6 rounded-2xl bg-vert-pale px-5 py-4 font-semibold text-vert-fonce">
-          Article créé en brouillon. Ajoutez maintenant ses photos, puis mettez-le en ligne.
+          Article créé en brouillon. Ajoutez maintenant ses photos, puis mettez-le en ligne. Ses étiquettes QR sont prêtes à imprimer (en bas à droite).
         </p>
       )}
 
@@ -184,6 +187,22 @@ async function ArticleView({ params, searchParams }: Pick<PageProps<"/admin/piec
           <Card title="Exemplaires" subtitle="Une carte par taille ; le stock baisse tout seul à chaque vente">
             <VariantsManager productId={p.id} variants={variants} canDelete={isSuper} deleted={deletedVariants} />
           </Card>
+          {!p.deleted_at && variants.length > 0 && (
+            <Card title="Étiquettes QR" subtitle="À coller sur le vêtement : on scanne au lieu de taper la référence">
+              <ul className="mb-4 grid grid-cols-2 gap-3">
+                {variants.map((v) => (
+                  <li key={v.id} className="rounded-2xl bg-creme p-3 text-center ring-1 ring-ligne">
+                    <QrCode text={`${siteUrl}${labelPath(v.reference)}`} className="mx-auto size-24 rounded-lg" label={`QR code ${v.reference}`} />
+                    <p className="mt-2 font-mono text-xs font-bold text-encre">{v.reference}</p>
+                    <p className="truncate text-xs text-gris">{v.size || v.age_range || "Taille unique"}</p>
+                  </li>
+                ))}
+              </ul>
+              <ButtonLink href={`/admin/etiquettes?article=${p.id}`} variant="secondary" icon={<Printer />}>
+                Imprimer les étiquettes
+              </ButtonLink>
+            </Card>
+          )}
         </div>
       </div>
     </>

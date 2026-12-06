@@ -3,6 +3,7 @@ import Form from "next/form";
 import Link from "next/link";
 import { Suspense } from "react";
 import { History, PackageSearch, Search, Shirt } from "lucide-react";
+import { QrScanButton } from "@/components/dashboard/qr-scanner";
 import { PageSkeleton } from "@/components/dashboard/skeleton";
 import { Card, EmptyState, PageHeader, Pill } from "@/components/dashboard/ui";
 import { requireAdmin } from "@/lib/auth/session";
@@ -88,9 +89,9 @@ async function ShopSaleView({ searchParams }: Pick<PageProps<"/admin/vente">, "s
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
-          <Card title="Trouver l'article" subtitle="Par la référence de l'étiquette (LP-014) ou par le nom">
-            <Form action="/admin/vente" className="flex gap-2" role="search">
-              <div className="relative min-w-0 flex-1">
+          <Card title="Trouver l'article" subtitle="Entrer le code de ce produit ou scanner son QR code (ou chercher par le nom)">
+            <Form action="/admin/vente" className="flex flex-wrap gap-2" role="search">
+              <div className="relative min-w-0 basis-full sm:flex-1 sm:basis-0">
                 <Search className="pointer-events-none absolute left-4 top-1/2 size-[18px] -translate-y-1/2 text-gris" aria-hidden />
                 <input
                   type="search"
@@ -98,13 +99,14 @@ async function ShopSaleView({ searchParams }: Pick<PageProps<"/admin/vente">, "s
                   defaultValue={q}
                   autoFocus
                   placeholder="LP-014, robe rose…"
-                  aria-label="Référence ou nom de l'article"
+                  aria-label="Code du produit ou nom de l'article"
                   className="h-11 w-full rounded-xl border border-ligne bg-[#f6f7fa] pl-11 pr-4 text-encre outline-none placeholder:text-gris focus:border-ciel-fonce focus:ring-2 focus:ring-ciel/30"
                 />
               </div>
-              <button type="submit" className="h-11 shrink-0 rounded-xl bg-jaune px-5 text-sm font-extrabold text-marine transition hover:brightness-95">
+              <button type="submit" className="h-11 flex-1 rounded-xl bg-jaune px-5 text-sm font-extrabold text-marine transition hover:brightness-95 sm:flex-none">
                 Chercher
               </button>
+              <QrScanButton action="/admin/vente" className="flex-1 sm:flex-none" />
             </Form>
           </Card>
 
@@ -112,7 +114,7 @@ async function ShopSaleView({ searchParams }: Pick<PageProps<"/admin/vente">, "s
             found.length === 0 ? (
               <Card>
                 <EmptyState icon={<PackageSearch />} tone="jaune" title="Aucun article trouvé" compact>
-                  Vérifiez la référence sur l&apos;étiquette, ou cherchez par un mot du nom.
+                  Vérifiez le code sur l&apos;étiquette, scannez son QR code, ou cherchez par un mot du nom.
                 </EmptyState>
               </Card>
             ) : (

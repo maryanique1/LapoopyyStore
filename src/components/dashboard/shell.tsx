@@ -54,13 +54,13 @@ export function DashboardShell({
   );
 
   return (
-    <div data-dashboard={isAdmin ? "admin" : "client"} className="group/dashboard min-w-0 min-h-dvh flex-1 bg-creme data-[dashboard=admin]:bg-[#f5f7fb] lg:pl-60">
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col border-r border-ligne bg-white group-data-[dashboard=admin]/dashboard:border-marine group-data-[dashboard=admin]/dashboard:bg-marine group-data-[dashboard=admin]/dashboard:text-white lg:flex">
+    <div data-dashboard={isAdmin ? "admin" : "client"} className="group/dashboard min-w-0 min-h-dvh flex-1 bg-creme data-[dashboard=admin]:bg-[#f5f7fb] lg:pl-60 print:min-h-0 print:bg-white print:pl-0 data-[dashboard=admin]:print:bg-white">
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col print:hidden border-r border-ligne bg-white group-data-[dashboard=admin]/dashboard:border-marine group-data-[dashboard=admin]/dashboard:bg-marine group-data-[dashboard=admin]/dashboard:text-white lg:flex">
         {sidebar}
       </aside>
 
       {/* Pas de flou d'arrière-plan ici : il enfermerait le tiroir du menu (position fixed) dans la barre. */}
-      <header className="sticky top-0 z-30 border-b border-ligne bg-white">
+      <header className="sticky top-0 z-30 border-b border-ligne bg-white print:hidden">
         <a href="#dashboard-content" className="sr-only z-40 rounded-lg bg-white px-4 py-2 font-bold focus:not-sr-only focus:absolute focus:top-2 focus:left-4">
           Aller au contenu
         </a>
@@ -74,7 +74,7 @@ export function DashboardShell({
         </div>
       </header>
 
-      <main id="dashboard-content" tabIndex={-1} className="@container mx-auto w-full max-w-7xl scroll-mt-20 px-4 py-5 sm:px-6 sm:py-7 lg:px-8">{children}</main>
+      <main id="dashboard-content" tabIndex={-1} className="@container mx-auto w-full max-w-7xl scroll-mt-20 px-4 py-5 sm:px-6 sm:py-7 lg:px-8 print:max-w-none print:p-0">{children}</main>
     </div>
   );
 }

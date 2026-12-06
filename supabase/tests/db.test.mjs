@@ -527,6 +527,24 @@ check("compte supprimé : panier vidé", (await one("select count(*)::int n from
 check("compte supprimé : inscrit au journal", (await one("select count(*)::int n from public.admin_logs where action = 'compte_supprime_par_client' and target_id = $1", [c4])).n === 1);
 await as(c4, () => expectError("compte supprimé : plus de panier", "COMPTE_DESACTIVE", () => db.query("select public.add_to_cart($1, 1)", [vComptoir])));
 
+// --- Références des étiquettes : la numérotation LP-<n°> continue ------------------------------------
+await as(ids.admin, async () => {
+  const cat = await one("select id from public.categories where slug = 'filles'");
+  const ancien = await one("insert into public.products (category_id, name, slug, price) values ($1, 'Article de l''inventaire', 'inventaire-207', 4000) returning id", [cat.id]);
+  await db.query("insert into public.product_variants (product_id, reference, stock_qty) values ($1, 'LP-207', 1)", [ancien.id]);
+  const nouveau = await one("insert into public.products (category_id, name, slug, price) values ($1, 'Nouvel article', 'nouvel-article', 4000) returning id", [cat.id]);
+  const refs = await db.query(
+    "insert into public.product_variants (product_id, size, stock_qty, position) values ($1, '2 ans', 1, 0), ($1, '4 ans', 1, 1) returning reference",
+    [nouveau.id],
+  );
+  check("référence : un nouvel article prend le numéro suivant", refs.rows[0].reference === "LP-208", JSON.stringify(refs.rows));
+  check("référence : une autre taille du même article prend -2", refs.rows[1].reference === "LP-208-2", JSON.stringify(refs.rows));
+  const autre = await one("insert into public.product_variants (product_id, size, stock_qty, position) values ($1, '6 ans', 1, 2) returning reference", [ancien.id]);
+  check("référence : une taille ajoutée plus tard suit son article", autre.reference === "LP-207-2", autre.reference);
+  const donnee = await one("insert into public.product_variants (product_id, reference, stock_qty) values ($1, 'LPS-0099', 1) returning reference", [ancien.id]);
+  check("référence : une référence donnée est gardée", donnee.reference === "LPS-0099", donnee.reference);
+});
+
 // --- Bilan ---------------------------------------------------------------------------
 console.log(`\n${passed} vérifications réussies, ${failures.length} échec(s).`);
 for (const f of failures) console.log("  ÉCHEC :", f);
