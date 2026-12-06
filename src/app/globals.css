@@ -81,6 +81,17 @@ body {
   color: var(--color-encre);
 }
 
+/* Hauteur de la bannière des événements, quand elle est affichée : les bandeaux d'accueil (plein écran) la retirent
+   de leur hauteur, pour tenir dans l'écran avec elle. */
+html:has([data-site-banner]) {
+  --banner-h: 3.5rem;
+}
+@media (min-width: 40rem) {
+  html:has([data-site-banner]) {
+    --banner-h: 2.75rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

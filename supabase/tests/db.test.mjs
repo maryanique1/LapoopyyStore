@@ -763,6 +763,62 @@ check(
   (await all("select name, is_active from public.categories where slug in ('bebes', 'filles') order by slug")).every((c) => c.is_active && c.name !== "Fillettes"),
 );
 
+// --- Événements : bannières programmées du site ------------------------------------------------------------------
+const bannerSql = `insert into public.banners (kind, title, platform, link_url, starts_at, ends_at, display_from, display_until, priority)
+  values ($1, $2, $3, $4, now() + $5::interval, now() + $6::interval, now() + $7::interval, now() + $8::interval, $9) returning id`;
+const banners = await as(ids.admin, async () => ({
+  live: (await one(bannerSql, ["live", "Live spécial Noël", "TikTok", "https://www.tiktok.com/@lapoopyy/live", "1 hour", "3 hours", "-1 hour", "9 hours", 3])).id,
+  promo: (await one(bannerSql, ["promotion", "-20 % sur les robes", null, "/catalogue?categorie=filles", "-1 day", "2 days", "-1 day", "2 days", 2])).id,
+  later: (await one(bannerSql, ["destockage", "Grand déstockage", null, null, "5 days", "7 days", "4 days", "7 days", 1])).id,
+}));
+await as(ids.c1, async () => {
+  await expectError("événements : un client n'en crée pas", "row-level security", () =>
+    db.query(bannerSql, ["annonce", "Faux", null, null, "0 hour", "1 hour", "0 hour", "1 hour", 1]),
+  );
+  await db.query("update public.banners set title = 'Piraté' where id = $1", [banners.promo]);
+});
+check("événements : un client n'en modifie pas", (await one("select title from public.banners where id = $1", [banners.promo])).title === "-20 % sur les robes");
+await as(ids.admin, async () => {
+  await expectError("événements : fin avant le début refusée", "banners_dates", () =>
+    db.query(bannerSql, ["promotion", "Promo", null, null, "2 hours", "1 hour", "0 hour", "3 hours", 2]),
+  );
+  await expectError("événements : lien vers un autre site sans https refusé", "banners_lien", () =>
+    db.query(bannerSql, ["annonce", "Annonce", null, "//autre-site.com", "0 hour", "1 hour", "0 hour", "1 hour", 2]),
+  );
+  await expectError("événements : clics non modifiables par l'équipe", "permission denied", () =>
+    db.query("update public.banners set clicks = 1000 where id = $1", [banners.promo]),
+  );
+  await expectError("événements : un admin ne supprime pas", "RESERVE_SUPER_ADMIN", () => db.query("select public.set_banner_deleted($1, true)", [banners.later]));
+  check("événements : l'équipe voit aussi les bannières programmées", (await one("select count(*)::int n from public.banners")).n === 3);
+});
+await as("anon", async () => {
+  const seen = (await all("select title from public.banners order by priority desc")).map((b) => b.title);
+  check("événements : un visiteur ne voit que les bannières affichées", seen.join("|") === "Live spécial Noël|-20 % sur les robes", seen.join("|"));
+  const link = (await one("select public.count_banner_click($1) as link", [banners.promo])).link;
+  check("événements : clic compté, lien rendu", link === "/catalogue?categorie=filles", String(link));
+  check("événements : clic sur une bannière programmée ignoré", (await one("select public.count_banner_click($1) as link", [banners.later])).link === null);
+});
+check("événements : un clic au compteur", (await one("select clicks from public.banners where id = $1", [banners.promo])).clicks === 1);
+await as(ids.admin, () => db.query("update public.banners set is_active = false where id = $1", [banners.live]));
+await as("anon", async () => {
+  check("événements : bannière désactivée retirée du site", (await one("select count(*)::int n from public.banners where id = $1", [banners.live])).n === 0);
+});
+await as(ids.superAdmin, async () => {
+  await db.query("select public.set_banner_deleted($1, true)", [banners.promo]);
+  const log = await one("select data from public.admin_logs where action = 'evenement_supprime' order by created_at desc limit 1");
+  check("événements : suppression inscrite au journal", log?.data?.titre === "-20 % sur les robes", JSON.stringify(log));
+  await expectError("événements : déjà supprimé", "BANNIERE_INTROUVABLE", () => db.query("select public.set_banner_deleted($1, true)", [banners.promo]));
+});
+await as("anon", async () => {
+  check("événements : bannière supprimée retirée du site", (await one("select count(*)::int n from public.banners where id = $1", [banners.promo])).n === 0);
+});
+await as(ids.admin, async () => {
+  await db.query("update public.banners set title = 'Modifiée après suppression' where id = $1", [banners.promo]);
+});
+check("événements : une bannière supprimée n'est plus modifiable", (await one("select title from public.banners where id = $1", [banners.promo])).title === "-20 % sur les robes");
+await as(ids.superAdmin, () => db.query("select public.set_banner_deleted($1, false)", [banners.promo]));
+check("événements : bannière restaurée", (await one("select deleted_at from public.banners where id = $1", [banners.promo])).deleted_at === null);
+
 // --- Bilan ---------------------------------------------------------------------------
 console.log(`\n${passed} vérifications réussies, ${failures.length} échec(s).`);
 for (const f of failures) console.log("  ÉCHEC :", f);

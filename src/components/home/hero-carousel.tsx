@@ -109,7 +109,7 @@ export function HeroCarousel() {
     <section
       aria-roledescription="carrousel"
       aria-label="À la une"
-      className="relative flex min-h-[calc(100svh-4rem-1px)] w-full flex-col overflow-hidden bg-marine sm:min-h-[calc(100svh-4.5rem-1px)] lg:block lg:h-[calc(100svh-4.5rem-1px)] lg:min-h-120"
+      className="relative flex min-h-[calc(100svh-4rem-1px-var(--banner-h,0px))] w-full flex-col overflow-hidden bg-marine sm:min-h-[calc(100svh-4.5rem-1px-var(--banner-h,0px))] lg:block lg:h-[calc(100svh-4.5rem-1px-var(--banner-h,0px))] lg:min-h-120"
       onPointerEnter={(e) => e.pointerType === "mouse" && setHeld(true)}
       onPointerLeave={(e) => e.pointerType === "mouse" && setHeld(false)}
       onFocus={() => setHeld(true)}

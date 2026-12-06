@@ -33,7 +33,7 @@ export function ScreenHero({
   return (
     <section
       aria-label={label}
-      className={`relative flex min-h-[calc(100svh-4rem-1px)] w-full flex-col overflow-hidden sm:min-h-[calc(100svh-4.5rem-1px)] lg:block lg:h-[calc(100svh-4.5rem-1px)] lg:min-h-120 ${bg}`}
+      className={`relative flex min-h-[calc(100svh-4rem-1px-var(--banner-h,0px))] w-full flex-col overflow-hidden sm:min-h-[calc(100svh-4.5rem-1px-var(--banner-h,0px))] lg:block lg:h-[calc(100svh-4.5rem-1px-var(--banner-h,0px))] lg:min-h-120 ${bg}`}
     >
       <div
         className={`relative min-h-[56.25vw] grow-4 basis-[56.25vw] ${mobileMaxHeight} lg:absolute lg:inset-x-0 lg:bottom-0 lg:h-[min(100%,33.4vw)] lg:max-h-none lg:min-h-0`}

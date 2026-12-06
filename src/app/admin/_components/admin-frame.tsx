@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import {
   Boxes,
   LayoutDashboard,
+  Megaphone,
   PiggyBank,
   QrCode,
   Receipt,
@@ -57,6 +58,9 @@ export function AdminNav() {
         </NavLink>
         <NavLink href="/admin/clients" icon={<Users />}>
           Clients
+        </NavLink>
+        <NavLink href="/admin/evenements" icon={<Megaphone />}>
+          Événements
         </NavLink>
       </NavSection>
       <Suspense fallback={null}>
