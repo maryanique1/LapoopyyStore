@@ -28,6 +28,7 @@ import {
   td,
 } from "@/components/dashboard/ui";
 import { requireAdmin } from "@/lib/auth/session";
+import { orderWhatsappText } from "@/lib/orders/whatsapp-text";
 import {
   DELIVERY_LABEL,
   formatDateTime,
@@ -77,6 +78,7 @@ type OrderRow = {
   created_at: string;
   proof_uploaded_at: string | null;
   delivery_mode: string;
+  rejection_note: string | null;
   order_items: { quantity: number }[];
 };
 
@@ -96,7 +98,7 @@ export default function AdminHomePage({ searchParams }: PageProps<"/admin">) {
   );
 }
 
-const ORDER_FIELDS = "id, number, contact_name, contact_phone, total, status, created_at, proof_uploaded_at, delivery_mode, order_items(quantity)";
+const ORDER_FIELDS = "id, number, contact_name, contact_phone, total, status, created_at, proof_uploaded_at, delivery_mode, rejection_note, order_items(quantity)";
 
 async function AdminDashboard({ searchParams }: Pick<PageProps<"/admin">, "searchParams">) {
   const user = await requireAdmin();
@@ -227,7 +229,9 @@ async function AdminDashboard({ searchParams }: Pick<PageProps<"/admin">, "searc
                   <Avatar name={o.contact_name} />
                   <div className="min-w-0 flex-1">
                     <p className="wrap-break-word font-extrabold text-marine">
-                      {o.contact_name} <span className="font-bold text-gris">· {o.number}</span>
+                      <Link href={`/admin/commandes/${o.id}`} className="underline-offset-2 hover:underline">
+                        {o.contact_name} <span className="font-bold text-gris">· {o.number}</span>
+                      </Link>
                     </p>
                     <p className="text-sm text-gris">
                       {itemsCount(o)} · {formatFcfa(o.total)} ·{" "}
@@ -238,8 +242,16 @@ async function AdminDashboard({ searchParams }: Pick<PageProps<"/admin">, "searc
                   </div>
                   <div className="col-start-2 flex flex-wrap items-center gap-2 @min-[64rem]:col-start-auto">
                     <StatusBadge status={o.status} />
+                    <Link
+                      href={`/admin/commandes/${o.id}`}
+                      className={`inline-flex min-h-9 items-center rounded-xl px-3 py-1.5 text-sm font-extrabold transition ${
+                        o.status === "paiement_a_verifier" ? "bg-jaune text-marine hover:brightness-95" : "bg-white text-encre ring-1 ring-ligne hover:bg-jaune-pale"
+                      }`}
+                    >
+                      {o.status === "paiement_a_verifier" ? "Vérifier la capture" : "Ouvrir"}
+                    </Link>
                     <a
-                      href={whatsappLink(o.contact_phone, `Bonjour ${o.contact_name}, c'est Lapoopyy Store au sujet de votre commande ${o.number}.`)}
+                      href={whatsappLink(o.contact_phone, orderWhatsappText(o))}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-vert-pale px-3 py-1.5 text-sm font-extrabold text-vert-fonce hover:bg-vert/30"

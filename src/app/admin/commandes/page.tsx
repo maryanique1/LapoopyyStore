@@ -17,6 +17,7 @@ import {
   whatsappLink,
   type OrderStatus,
 } from "@/lib/format";
+import { orderWhatsappText } from "@/lib/orders/whatsapp-text";
 import { formatPhone } from "@/lib/phone";
 import { createClient } from "@/lib/supabase/server";
 
@@ -32,6 +33,9 @@ type OrderRow = {
   payment_choice: string;
   delivery_mode: string;
   delivery_area: string | null;
+  courier_name: string | null;
+  courier_phone: string | null;
+  rejection_note: string | null;
   created_at: string;
   order_items: { quantity: number; product_name: string; size: string | null }[];
 };
@@ -61,7 +65,7 @@ async function OrdersView({ searchParams }: Pick<PageProps<"/admin/commandes">, 
   let query = supabase
     .from("orders")
     .select(
-      "id, number, contact_name, contact_phone, total, status, payment_choice, delivery_mode, delivery_area, created_at, order_items(quantity, product_name, size)",
+      "id, number, contact_name, contact_phone, total, status, payment_choice, delivery_mode, delivery_area, courier_name, courier_phone, rejection_note, created_at, order_items(quantity, product_name, size)",
     )
     .order("created_at", { ascending: false })
     .limit(200);
@@ -151,13 +155,15 @@ async function OrdersView({ searchParams }: Pick<PageProps<"/admin/commandes">, 
             )}
           </EmptyState>
         ) : (
-          <Table head={["Commande", "Client", "Pièces", "Paiement", "Livraison", "Total", "Statut", ""]} caption="Commandes">
+          <Table head={["Commande", "Client", "Pièces", "Paiement", "Livraison", "Total", "Statut", <span key="a" className="sr-only">Actions</span>]} caption="Commandes">
             {orders.map((o) => {
               const n = o.order_items.reduce((a, i) => a + i.quantity, 0);
               return (
                 <tr key={o.id} className="hover:bg-creme/60">
                   <td className={td}>
-                    <span className="block font-extrabold text-encre">{o.number}</span>
+                    <Link href={`/admin/commandes/${o.id}`} className="block font-extrabold text-encre underline-offset-2 hover:underline">
+                      {o.number}
+                    </Link>
                     <span className="block whitespace-nowrap text-xs text-gris">{formatDateTime(o.created_at)}</span>
                   </td>
                   <td className={td}>
@@ -188,8 +194,18 @@ async function OrdersView({ searchParams }: Pick<PageProps<"/admin/commandes">, 
                     <StatusBadge status={o.status} />
                   </td>
                   <td className={td}>
+                    <span className="flex items-center gap-2">
+                    <Link
+                      href={`/admin/commandes/${o.id}`}
+                      className={`inline-flex min-h-9 items-center whitespace-nowrap rounded-xl px-3 py-1.5 text-sm font-extrabold transition ${
+                        o.status === "paiement_a_verifier" ? "bg-jaune text-marine hover:brightness-95" : "bg-white text-encre ring-1 ring-ligne hover:bg-jaune-pale"
+                      }`}
+                    >
+                      {o.status === "paiement_a_verifier" ? "Vérifier" : "Ouvrir"}
+                      <span className="sr-only"> la commande {o.number}</span>
+                    </Link>
                     <a
-                      href={whatsappLink(o.contact_phone, `Bonjour ${o.contact_name}, c'est Lapoopyy Store au sujet de votre commande ${o.number}.`)}
+                      href={whatsappLink(o.contact_phone, orderWhatsappText(o))}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="grid size-9 place-items-center rounded-full bg-vert-pale text-vert-fonce hover:bg-vert/30"
@@ -198,6 +214,7 @@ async function OrdersView({ searchParams }: Pick<PageProps<"/admin/commandes">, 
                       <MessageCircle className="size-[18px]" aria-hidden />
                       <span className="sr-only">WhatsApp</span>
                     </a>
+                    </span>
                   </td>
                 </tr>
               );
